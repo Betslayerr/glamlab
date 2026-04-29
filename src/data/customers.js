@@ -1,0 +1,32 @@
+export const customers = [
+  {
+    id: 1,
+    name: "Anna Nguyen",
+    phone: "325-555-1234",
+    preferredTechId: 1,
+    favoriteShape: "Almond",
+    favoriteColor: "Nude Pink",
+    lastServiceId: "gel-fill-in",
+    notes: "Likes clean and simple designs.",
+  },
+  {
+    id: 2,
+    name: "Emily Carter",
+    phone: "325-555-4422",
+    preferredTechId: 3,
+    favoriteShape: "Coffin",
+    favoriteColor: "French White",
+    lastServiceId: "gel-x-full-set",
+    notes: "Usually books every 3 weeks.",
+  },
+  {
+    id: 3,
+    name: "Sophia Miller",
+    phone: "325-555-7788",
+    preferredTechId: 2,
+    favoriteShape: "Square",
+    favoriteColor: "Red",
+    lastServiceId: "classic-mani-pedi",
+    notes: "Prefers quiet appointments.",
+  },
+];
