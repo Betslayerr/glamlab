@@ -229,6 +229,7 @@ function App() {
   const [matchedAppointment, setMatchedAppointment] = useState(null);
   const [searchMessage, setSearchMessage] = useState("");
   const [walkIns, setWalkIns] = useState([]);
+  const [ticketLineItems, setTicketLineItems] = useState([]);
 
   function getCurrentTime() {
     return new Date().toLocaleTimeString([], {
@@ -454,8 +455,11 @@ function App() {
             </div>
           </div>
         </section>
-        <ServiceTicketBuilder />
-        <MoneyPreview />
+        <ServiceTicketBuilder
+          lineItems={ticketLineItems}
+          setLineItems={setTicketLineItems}
+        />
+        <MoneyPreview lineItems={ticketLineItems} />
       </main>
     </div>
   );

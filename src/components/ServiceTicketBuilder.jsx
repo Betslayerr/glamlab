@@ -9,8 +9,7 @@ function getTechnicianName(technicianId) {
   );
 }
 
-function ServiceTicketBuilder() {
-  const [lineItems, setLineItems] = useState([]);
+function ServiceTicketBuilder({ lineItems, setLineItems }) {
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [selectedTechnicianId, setSelectedTechnicianId] = useState("");
   const [finalAmount, setFinalAmount] = useState("");
