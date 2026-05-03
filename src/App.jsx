@@ -1,4 +1,5 @@
-import { appointments } from "./data/appointments";
+import { useState } from "react";
+import { appointments as initialAppointments } from "./data/appointments";
 import { customers } from "./data/customers";
 import { services } from "./data/services";
 import { technicians } from "./data/technicians";
@@ -35,7 +36,7 @@ function formatStatus(status) {
     .join(" ");
 }
 
-function AppointmentCard({ appointment }) {
+function AppointmentCard({ appointment, onCheckIn }) {
   const customer = getCustomer(appointment.customerId);
   const service = getService(appointment.serviceId);
   const statusStyle = getStatusStyle(appointment.status);
@@ -57,15 +58,22 @@ function AppointmentCard({ appointment }) {
         <span className="text-slate-500">
           {appointment.startTime} - {appointment.endTime}
         </span>
-        <span className="font-semibold text-slate-900">
-          ${service?.price}
-        </span>
+        <span className="font-semibold text-slate-900">${service?.price}</span>
       </div>
 
       {appointment.checkedInAt && (
         <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">
           Checked in at {appointment.checkedInAt}
         </p>
+      )}
+
+      {appointment.status !== "checked_in" && (
+        <button
+          onClick={() => onCheckIn(appointment.id)}
+          className="mt-3 w-full rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+        >
+          Check In
+        </button>
       )}
 
       {appointment.notes && (
@@ -76,11 +84,32 @@ function AppointmentCard({ appointment }) {
 }
 
 function App() {
-  const checkedInCount = appointments.filter(
+  const [appointmentList, setAppointmentList] = useState(initialAppointments);
+
+  function handleCheckIn(appointmentId) {
+    const now = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    setAppointmentList((currentAppointments) =>
+      currentAppointments.map((appointment) =>
+        appointment.id === appointmentId
+          ? {
+              ...appointment,
+              status: "checked_in",
+              checkedInAt: now,
+            }
+          : appointment
+      )
+    );
+  }
+
+  const checkedInCount = appointmentList.filter(
     (appointment) => appointment.status === "checked_in"
   ).length;
 
-  const expectedRevenue = appointments.reduce((total, appointment) => {
+  const expectedRevenue = appointmentList.reduce((total, appointment) => {
     const service = getService(appointment.serviceId);
     return total + (service?.price || 0);
   }, 0);
@@ -106,7 +135,7 @@ function App() {
         <section className="grid gap-4 md:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-sm text-slate-500">Today&apos;s Appointments</p>
-            <h2 className="mt-2 text-3xl font-bold">{appointments.length}</h2>
+            <h2 className="mt-2 text-3xl font-bold">{appointmentList.length}</h2>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -153,16 +182,13 @@ function App() {
               ))}
 
               {timeSlots.map((time) => (
-                <>
-                  <div
-                    key={`time-${time}`}
-                    className="rounded-xl bg-slate-50 p-3 text-sm font-medium text-slate-500"
-                  >
+                <div key={time} className="contents">
+                  <div className="rounded-xl bg-slate-50 p-3 text-sm font-medium text-slate-500">
                     {time}
                   </div>
 
                   {technicians.map((tech) => {
-                    const appointment = appointments.find(
+                    const appointment = appointmentList.find(
                       (item) =>
                         item.technicianId === tech.id && item.startTime === time
                     );
@@ -173,7 +199,10 @@ function App() {
                         className="min-h-[130px] rounded-xl border border-dashed border-slate-200 bg-slate-50 p-2"
                       >
                         {appointment ? (
-                          <AppointmentCard appointment={appointment} />
+                          <AppointmentCard
+                            appointment={appointment}
+                            onCheckIn={handleCheckIn}
+                          />
                         ) : (
                           <div className="flex h-full items-center justify-center text-xs text-slate-300">
                             Open
@@ -182,7 +211,7 @@ function App() {
                       </div>
                     );
                   })}
-                </>
+                </div>
               ))}
             </div>
           </div>
