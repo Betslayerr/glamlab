@@ -1,3 +1,4 @@
+import MoneyPreview from "./components/MoneyPreview";
 import { useState } from "react";
 import { appointments as initialAppointments } from "./data/appointments";
 import { customers } from "./data/customers";
@@ -452,6 +453,8 @@ function App() {
             </div>
           </div>
         </section>
+
+        <MoneyPreview />
       </main>
     </div>
   );
