@@ -1,3 +1,4 @@
+import ServiceTicketBuilder from "./components/ServiceTicketBuilder";
 import MoneyPreview from "./components/MoneyPreview";
 import { useState } from "react";
 import { appointments as initialAppointments } from "./data/appointments";
@@ -453,7 +454,7 @@ function App() {
             </div>
           </div>
         </section>
-
+        <ServiceTicketBuilder />
         <MoneyPreview />
       </main>
     </div>
