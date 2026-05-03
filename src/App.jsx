@@ -14,11 +14,16 @@ function getService(serviceId) {
   return services.find((service) => service.id === serviceId);
 }
 
+function getTechnician(technicianId) {
+  return technicians.find((tech) => tech.id === technicianId);
+}
+
 function getStatusStyle(status) {
   const styles = {
     booked: "bg-slate-100 text-slate-700 border-slate-200",
     confirmed: "bg-blue-100 text-blue-700 border-blue-200",
     checked_in: "bg-emerald-100 text-emerald-700 border-emerald-200",
+    waiting: "bg-amber-100 text-amber-700 border-amber-200",
     in_service: "bg-violet-100 text-violet-700 border-violet-200",
     completed: "bg-neutral-100 text-neutral-700 border-neutral-200",
     paid: "bg-slate-900 text-white border-slate-900",
@@ -36,7 +41,7 @@ function formatStatus(status) {
     .join(" ");
 }
 
-function AppointmentCard({ appointment, onCheckIn }) {
+function AppointmentCard({ appointment }) {
   const customer = getCustomer(appointment.customerId);
   const service = getService(appointment.serviceId);
   const statusStyle = getStatusStyle(appointment.status);
@@ -67,15 +72,6 @@ function AppointmentCard({ appointment, onCheckIn }) {
         </p>
       )}
 
-      {appointment.status !== "checked_in" && (
-        <button
-          onClick={() => onCheckIn(appointment.id)}
-          className="mt-3 w-full rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-        >
-          Check In
-        </button>
-      )}
-
       {appointment.notes && (
         <p className="mt-2 text-xs text-slate-400">{appointment.notes}</p>
       )}
@@ -83,14 +79,210 @@ function AppointmentCard({ appointment, onCheckIn }) {
   );
 }
 
+function CheckInKiosk({
+  phoneInput,
+  setPhoneInput,
+  matchedAppointment,
+  searchMessage,
+  onFindAppointment,
+  onCustomerCheckIn,
+  onJoinWalkInQueue,
+}) {
+  return (
+    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="mb-5">
+        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
+          Customer Kiosk
+        </p>
+        <h2 className="mt-1 text-xl font-bold">Customer Check-in</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Customers enter their phone number at the front desk to check in for an appointment or join the walk-in queue.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-3 md:flex-row">
+        <input
+          value={phoneInput}
+          onChange={(event) => setPhoneInput(event.target.value)}
+          placeholder="Enter phone number, e.g. 325-555-1234"
+          className="flex-1 rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
+        />
+
+        <button
+          onClick={onFindAppointment}
+          className="rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700"
+        >
+          Find Appointment
+        </button>
+      </div>
+
+      {searchMessage && (
+        <p className="mt-4 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+          {searchMessage}
+        </p>
+      )}
+
+      {matchedAppointment && (
+        <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          <p className="text-sm font-semibold text-emerald-700">
+            Appointment Found
+          </p>
+
+          <h3 className="mt-2 text-lg font-bold text-slate-900">
+            {matchedAppointment.customer?.name}
+          </h3>
+
+          <p className="mt-1 text-sm text-slate-600">
+            {matchedAppointment.service?.name} with {matchedAppointment.technician?.name}
+          </p>
+
+          <p className="mt-1 text-sm text-slate-600">
+            Time: {matchedAppointment.appointment.startTime} - {matchedAppointment.appointment.endTime}
+          </p>
+
+          <button
+            onClick={() => onCustomerCheckIn(matchedAppointment.appointment.id)}
+            className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            Check In Customer
+          </button>
+        </div>
+      )}
+
+      {searchMessage === "No appointment found for this phone number today." && (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <p className="text-sm font-semibold text-amber-700">Walk-in Option</p>
+          <p className="mt-1 text-sm text-slate-600">
+            If the customer does not have an appointment, add them to the walk-in queue so the front desk can assign a technician later.
+          </p>
+
+          <button
+            onClick={onJoinWalkInQueue}
+            className="mt-4 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600"
+          >
+            Join Walk-in Queue
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function WalkInQueue({ walkIns }) {
+  return (
+    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="mb-5 flex items-center justify-between">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-amber-600">
+            Front Desk
+          </p>
+          <h2 className="mt-1 text-xl font-bold">Walk-in Queue</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Walk-ins wait here until the front desk assigns a technician.
+          </p>
+        </div>
+
+        <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-700">
+          {walkIns.length} waiting
+        </span>
+      </div>
+
+      {walkIns.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-400">
+          No walk-ins waiting.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {walkIns.map((walkIn, index) => (
+            <div
+              key={walkIn.id}
+              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4"
+            >
+              <div>
+                <p className="font-semibold text-slate-900">
+                  {index + 1}. {walkIn.name}
+                </p>
+                <p className="text-sm text-slate-500">
+                  Phone: {walkIn.phone}
+                </p>
+                <p className="text-xs text-slate-400">
+                  Checked in at {walkIn.checkedInAt}
+                </p>
+              </div>
+
+              <span className="rounded-full border border-amber-200 bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+                Waiting
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function App() {
   const [appointmentList, setAppointmentList] = useState(initialAppointments);
+  const [phoneInput, setPhoneInput] = useState("");
+  const [matchedAppointment, setMatchedAppointment] = useState(null);
+  const [searchMessage, setSearchMessage] = useState("");
+  const [walkIns, setWalkIns] = useState([]);
 
-  function handleCheckIn(appointmentId) {
-    const now = new Date().toLocaleTimeString([], {
+  function getCurrentTime() {
+    return new Date().toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
     });
+  }
+
+  function handleFindAppointment() {
+    const cleanInput = phoneInput.trim();
+
+    if (!cleanInput) {
+      setMatchedAppointment(null);
+      setSearchMessage("Please enter a phone number.");
+      return;
+    }
+
+    const customer = customers.find((item) => item.phone === cleanInput);
+
+    if (!customer) {
+      setMatchedAppointment(null);
+      setSearchMessage("No appointment found for this phone number today.");
+      return;
+    }
+
+    const appointment = appointmentList.find(
+      (item) => item.customerId === customer.id && item.status !== "cancelled"
+    );
+
+    if (!appointment) {
+      setMatchedAppointment(null);
+      setSearchMessage("No appointment found for this phone number today.");
+      return;
+    }
+
+    if (appointment.status === "checked_in") {
+      setMatchedAppointment(null);
+      setSearchMessage(`${customer.name} is already checked in.`);
+      return;
+    }
+
+    const service = getService(appointment.serviceId);
+    const technician = getTechnician(appointment.technicianId);
+
+    setMatchedAppointment({
+      appointment,
+      customer,
+      service,
+      technician,
+    });
+
+    setSearchMessage("");
+  }
+
+  function handleCustomerCheckIn(appointmentId) {
+    const now = getCurrentTime();
 
     setAppointmentList((currentAppointments) =>
       currentAppointments.map((appointment) =>
@@ -103,6 +295,34 @@ function App() {
           : appointment
       )
     );
+
+    setMatchedAppointment(null);
+    setSearchMessage("Customer checked in successfully. The calendar has been updated.");
+    setPhoneInput("");
+  }
+
+  function handleJoinWalkInQueue() {
+    const cleanInput = phoneInput.trim();
+
+    if (!cleanInput) {
+      setSearchMessage("Please enter a phone number before joining the walk-in queue.");
+      return;
+    }
+
+    const existingCustomer = customers.find((customer) => customer.phone === cleanInput);
+
+    const walkIn = {
+      id: Date.now(),
+      name: existingCustomer?.name || "Walk-in Customer",
+      phone: cleanInput,
+      status: "waiting",
+      checkedInAt: getCurrentTime(),
+    };
+
+    setWalkIns((currentWalkIns) => [...currentWalkIns, walkIn]);
+    setMatchedAppointment(null);
+    setSearchMessage("Walk-in customer added to queue. Front desk can assign a technician later.");
+    setPhoneInput("");
   }
 
   const checkedInCount = appointmentList.filter(
@@ -132,7 +352,7 @@ function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-6">
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="grid gap-4 md:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-sm text-slate-500">Today&apos;s Appointments</p>
             <h2 className="mt-2 text-3xl font-bold">{appointmentList.length}</h2>
@@ -147,6 +367,25 @@ function App() {
             <p className="text-sm text-slate-500">Checked In</p>
             <h2 className="mt-2 text-3xl font-bold">{checkedInCount}</h2>
           </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-slate-500">Walk-ins Waiting</p>
+            <h2 className="mt-2 text-3xl font-bold">{walkIns.length}</h2>
+          </div>
+        </section>
+
+        <section className="mt-6 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+          <CheckInKiosk
+            phoneInput={phoneInput}
+            setPhoneInput={setPhoneInput}
+            matchedAppointment={matchedAppointment}
+            searchMessage={searchMessage}
+            onFindAppointment={handleFindAppointment}
+            onCustomerCheckIn={handleCustomerCheckIn}
+            onJoinWalkInQueue={handleJoinWalkInQueue}
+          />
+
+          <WalkInQueue walkIns={walkIns} />
         </section>
 
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -199,10 +438,7 @@ function App() {
                         className="min-h-[130px] rounded-xl border border-dashed border-slate-200 bg-slate-50 p-2"
                       >
                         {appointment ? (
-                          <AppointmentCard
-                            appointment={appointment}
-                            onCheckIn={handleCheckIn}
-                          />
+                          <AppointmentCard appointment={appointment} />
                         ) : (
                           <div className="flex h-full items-center justify-center text-xs text-slate-300">
                             Open
