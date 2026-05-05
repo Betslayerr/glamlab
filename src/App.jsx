@@ -1,12 +1,21 @@
-import ServiceTicketBuilder from "./components/ServiceTicketBuilder";
-import MoneyPreview from "./components/MoneyPreview";
 import { useState } from "react";
+import AppointmentModal from "./components/AppointmentModal";
+import MoneyPreview from "./components/MoneyPreview";
+import ServiceTicketBuilder from "./components/ServiceTicketBuilder";
 import { appointments as initialAppointments } from "./data/appointments";
 import { customers } from "./data/customers";
 import { services } from "./data/services";
 import { technicians } from "./data/technicians";
 
-const timeSlots = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"];
+const timeSlots = [
+  "10:00",
+  "11:00",
+  "12:00",
+  "13:00",
+  "14:00",
+  "15:00",
+  "16:00",
+];
 
 function getCustomer(customerId) {
   return customers.find((customer) => customer.id === customerId);
@@ -18,6 +27,20 @@ function getService(serviceId) {
 
 function getTechnician(technicianId) {
   return technicians.find((tech) => tech.id === technicianId);
+}
+
+function addMinutesToTime(time, minutesToAdd) {
+  const [hours, minutes] = time.split(":").map(Number);
+  const date = new Date();
+
+  date.setHours(hours);
+  date.setMinutes(minutes + minutesToAdd);
+
+  return date.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 }
 
 function getStatusStyle(status) {
@@ -44,19 +67,29 @@ function formatStatus(status) {
 }
 
 function AppointmentCard({ appointment }) {
-  const customer = getCustomer(appointment.customerId);
+  const customer = appointment.customerId
+    ? getCustomer(appointment.customerId)
+    : null;
+
   const service = getService(appointment.serviceId);
   const statusStyle = getStatusStyle(appointment.status);
+
+  const displayName =
+    customer?.name || appointment.walkInName || "Walk-in Customer";
+
+  const displayPhone = customer?.phone || appointment.walkInPhone;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="font-semibold text-slate-900">{customer?.name}</h3>
+          <h3 className="font-semibold text-slate-900">{displayName}</h3>
           <p className="mt-1 text-sm text-slate-500">{service?.name}</p>
         </div>
 
-        <span className={`rounded-full border px-2 py-1 text-xs font-semibold ${statusStyle}`}>
+        <span
+          className={`rounded-full border px-2 py-1 text-xs font-semibold ${statusStyle}`}
+        >
           {formatStatus(appointment.status)}
         </span>
       </div>
@@ -65,8 +98,15 @@ function AppointmentCard({ appointment }) {
         <span className="text-slate-500">
           {appointment.startTime} - {appointment.endTime}
         </span>
-        <span className="font-semibold text-slate-900">${service?.price}</span>
+
+        <span className="font-semibold text-slate-900">
+          ${service?.price}
+        </span>
       </div>
+
+      {displayPhone && (
+        <p className="mt-2 text-xs text-slate-400">Phone: {displayPhone}</p>
+      )}
 
       {appointment.checkedInAt && (
         <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">
@@ -96,9 +136,11 @@ function CheckInKiosk({
         <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
           Customer Kiosk
         </p>
+
         <h2 className="mt-1 text-xl font-bold">Customer Check-in</h2>
+
         <p className="mt-1 text-sm text-slate-500">
-          Customers enter their phone number at the front desk to check in for an appointment or join the walk-in queue.
+          Customers enter their phone number to check in or join the walk-in queue.
         </p>
       </div>
 
@@ -135,11 +177,13 @@ function CheckInKiosk({
           </h3>
 
           <p className="mt-1 text-sm text-slate-600">
-            {matchedAppointment.service?.name} with {matchedAppointment.technician?.name}
+            {matchedAppointment.service?.name} with{" "}
+            {matchedAppointment.technician?.name}
           </p>
 
           <p className="mt-1 text-sm text-slate-600">
-            Time: {matchedAppointment.appointment.startTime} - {matchedAppointment.appointment.endTime}
+            Time: {matchedAppointment.appointment.startTime} -{" "}
+            {matchedAppointment.appointment.endTime}
           </p>
 
           <button
@@ -153,9 +197,13 @@ function CheckInKiosk({
 
       {searchMessage === "No appointment found for this phone number today." && (
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-          <p className="text-sm font-semibold text-amber-700">Walk-in Option</p>
+          <p className="text-sm font-semibold text-amber-700">
+            Walk-in Option
+          </p>
+
           <p className="mt-1 text-sm text-slate-600">
-            If the customer does not have an appointment, add them to the walk-in queue so the front desk can assign a technician later.
+            Add this customer to the walk-in queue. A technician can claim them
+            when available.
           </p>
 
           <button
@@ -170,7 +218,14 @@ function CheckInKiosk({
   );
 }
 
-function WalkInQueue({ walkIns }) {
+function WalkInQueue({
+  walkIns,
+  claimForm,
+  setClaimForm,
+  onOpenClaimForm,
+  onCancelClaim,
+  onSubmitClaim,
+}) {
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="mb-5 flex items-center justify-between">
@@ -178,9 +233,11 @@ function WalkInQueue({ walkIns }) {
           <p className="text-sm font-semibold uppercase tracking-wide text-amber-600">
             Front Desk
           </p>
+
           <h2 className="mt-1 text-xl font-bold">Walk-in Queue</h2>
+
           <p className="mt-1 text-sm text-slate-500">
-            Walk-ins wait here until the front desk assigns a technician.
+            Walk-ins wait here until an available tech claims the customer.
           </p>
         </div>
 
@@ -198,23 +255,108 @@ function WalkInQueue({ walkIns }) {
           {walkIns.map((walkIn, index) => (
             <div
               key={walkIn.id}
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4"
+              className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
             >
-              <div>
-                <p className="font-semibold text-slate-900">
-                  {index + 1}. {walkIn.name}
-                </p>
-                <p className="text-sm text-slate-500">
-                  Phone: {walkIn.phone}
-                </p>
-                <p className="text-xs text-slate-400">
-                  Checked in at {walkIn.checkedInAt}
-                </p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    {index + 1}. {walkIn.name}
+                  </p>
+
+                  <p className="text-sm text-slate-500">Phone: {walkIn.phone}</p>
+
+                  <p className="text-xs text-slate-400">
+                    Checked in at {walkIn.checkedInAt}
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => onOpenClaimForm(walkIn)}
+                  className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+                >
+                  Claim
+                </button>
               </div>
 
-              <span className="rounded-full border border-amber-200 bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                Waiting
-              </span>
+              {claimForm.walkInId === walkIn.id && (
+                <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+                  <p className="mb-3 text-sm font-semibold text-slate-900">
+                    Claim walk-in and add to calendar
+                  </p>
+
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <select
+                      value={claimForm.technicianId}
+                      onChange={(event) =>
+                        setClaimForm((current) => ({
+                          ...current,
+                          technicianId: Number(event.target.value),
+                        }))
+                      }
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    >
+                      <option value="">Select tech</option>
+                      {technicians.map((tech) => (
+                        <option key={tech.id} value={tech.id}>
+                          {tech.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={claimForm.serviceId}
+                      onChange={(event) =>
+                        setClaimForm((current) => ({
+                          ...current,
+                          serviceId: event.target.value,
+                        }))
+                      }
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    >
+                      <option value="">Select service</option>
+                      {services.slice(0, 12).map((service) => (
+                        <option key={service.id} value={service.id}>
+                          {service.name} — ${service.price}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={claimForm.startTime}
+                      onChange={(event) =>
+                        setClaimForm((current) => ({
+                          ...current,
+                          startTime: event.target.value,
+                        }))
+                      }
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    >
+                      <option value="">Start time</option>
+                      {timeSlots.map((time) => (
+                        <option key={time} value={time}>
+                          {time}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="mt-4 flex gap-2">
+                    <button
+                      onClick={onSubmitClaim}
+                      className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                    >
+                      Add to Calendar
+                    </button>
+
+                    <button
+                      onClick={onCancelClaim}
+                      className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -231,12 +373,36 @@ function App() {
   const [walkIns, setWalkIns] = useState([]);
   const [ticketLineItems, setTicketLineItems] = useState([]);
   const [ticketStatus, setTicketStatus] = useState("draft");
+  const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
+
+  const [claimForm, setClaimForm] = useState({
+    walkInId: null,
+    technicianId: "",
+    serviceId: "",
+    startTime: "",
+  });
 
   function getCurrentTime() {
     return new Date().toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
     });
+  }
+
+  function handleCreateAppointment(newAppointment) {
+    setAppointmentList((currentAppointments) => [
+      ...currentAppointments,
+      newAppointment,
+    ]);
+  }
+
+  function handleSubmitTicket() {
+    if (ticketLineItems.length === 0) {
+      alert("Please add at least one service before submitting the ticket.");
+      return;
+    }
+
+    setTicketStatus("ready_for_checkout");
   }
 
   function handleFindAppointment() {
@@ -301,7 +467,9 @@ function App() {
     );
 
     setMatchedAppointment(null);
-    setSearchMessage("Customer checked in successfully. The calendar has been updated.");
+    setSearchMessage(
+      "Customer checked in successfully. The calendar has been updated."
+    );
     setPhoneInput("");
   }
 
@@ -309,11 +477,15 @@ function App() {
     const cleanInput = phoneInput.trim();
 
     if (!cleanInput) {
-      setSearchMessage("Please enter a phone number before joining the walk-in queue.");
+      setSearchMessage(
+        "Please enter a phone number before joining the walk-in queue."
+      );
       return;
     }
 
-    const existingCustomer = customers.find((customer) => customer.phone === cleanInput);
+    const existingCustomer = customers.find(
+      (customer) => customer.phone === cleanInput
+    );
 
     const walkIn = {
       id: Date.now(),
@@ -325,21 +497,91 @@ function App() {
 
     setWalkIns((currentWalkIns) => [...currentWalkIns, walkIn]);
     setMatchedAppointment(null);
-    setSearchMessage("Walk-in customer added to queue. Front desk can assign a technician later.");
+    setSearchMessage(
+      "Walk-in customer added to queue. A technician can claim them when available."
+    );
     setPhoneInput("");
   }
 
-  function handleSubmitTicket() {
-    if (ticketLineItems.length === 0) {
-    alert("Please add at least one service before submitting the ticket.");
-    return;
+  function handleOpenClaimForm(walkIn) {
+    setClaimForm({
+      walkInId: walkIn.id,
+      technicianId: "",
+      serviceId: "",
+      startTime: "",
+    });
   }
 
-  setTicketStatus("ready_for_checkout");
+  function handleCancelClaim() {
+    setClaimForm({
+      walkInId: null,
+      technicianId: "",
+      serviceId: "",
+      startTime: "",
+    });
+  }
+
+  function handleSubmitClaim() {
+    const { walkInId, technicianId, serviceId, startTime } = claimForm;
+
+    if (!walkInId || !technicianId || !serviceId || !startTime) {
+      alert("Please select technician, service, and start time.");
+      return;
+    }
+
+    const walkIn = walkIns.find((item) => item.id === walkInId);
+    const service = getService(serviceId);
+
+    if (!walkIn || !service) {
+      alert("Missing walk-in or service information.");
+      return;
+    }
+
+    const hasConflict = appointmentList.some(
+      (appointment) =>
+        appointment.technicianId === technicianId &&
+        appointment.startTime === startTime
+    );
+
+    if (hasConflict) {
+      alert(
+        "Conflict detected: this technician already has an appointment at that time."
+      );
+      return;
+    }
+
+    const newAppointment = {
+      id: Date.now(),
+      customerId: null,
+      walkInName: walkIn.name,
+      walkInPhone: walkIn.phone,
+      technicianId,
+      serviceId,
+      startTime,
+      endTime: addMinutesToTime(startTime, service.duration),
+      status: "in_service",
+      checkedInAt: walkIn.checkedInAt,
+      notes: "Walk-in customer claimed from queue.",
+    };
+
+    setAppointmentList((currentAppointments) => [
+      ...currentAppointments,
+      newAppointment,
+    ]);
+
+    setWalkIns((currentWalkIns) =>
+      currentWalkIns.filter((item) => item.id !== walkInId)
+    );
+
+    handleCancelClaim();
   }
 
   const checkedInCount = appointmentList.filter(
     (appointment) => appointment.status === "checked_in"
+  ).length;
+
+  const inServiceCount = appointmentList.filter(
+    (appointment) => appointment.status === "in_service"
   ).length;
 
   const expectedRevenue = appointmentList.reduce((total, appointment) => {
@@ -353,22 +595,28 @@ function App() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">GlamLab</h1>
+
             <p className="text-sm text-slate-500">
               Smart scheduling system for nail salons
             </p>
           </div>
 
-          <button className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+          <button
+            onClick={() => setIsAppointmentModalOpen(true)}
+            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+          >
             New Appointment
           </button>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="grid gap-4 md:grid-cols-5">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-sm text-slate-500">Today&apos;s Appointments</p>
-            <h2 className="mt-2 text-3xl font-bold">{appointmentList.length}</h2>
+            <h2 className="mt-2 text-3xl font-bold">
+              {appointmentList.length}
+            </h2>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -379,6 +627,11 @@ function App() {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-sm text-slate-500">Checked In</p>
             <h2 className="mt-2 text-3xl font-bold">{checkedInCount}</h2>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-slate-500">In Service</p>
+            <h2 className="mt-2 text-3xl font-bold">{inServiceCount}</h2>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -398,15 +651,24 @@ function App() {
             onJoinWalkInQueue={handleJoinWalkInQueue}
           />
 
-          <WalkInQueue walkIns={walkIns} />
+          <WalkInQueue
+            walkIns={walkIns}
+            claimForm={claimForm}
+            setClaimForm={setClaimForm}
+            onOpenClaimForm={handleOpenClaimForm}
+            onCancelClaim={handleCancelClaim}
+            onSubmitClaim={handleSubmitClaim}
+          />
         </section>
 
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Appointment Board</h2>
+
               <p className="text-sm text-slate-500">
-                Track customers, services, technicians, and check-in status in one place.
+                Track appointments, walk-ins, technicians, and live service
+                status in one place.
               </p>
             </div>
 
@@ -427,6 +689,7 @@ function App() {
                   className="rounded-xl bg-slate-900 p-3 text-sm font-semibold text-white"
                 >
                   {tech.name}
+
                   <p className="mt-1 text-xs font-normal text-slate-300">
                     {tech.skills.slice(0, 2).join(" • ")}
                   </p>
@@ -442,7 +705,8 @@ function App() {
                   {technicians.map((tech) => {
                     const appointment = appointmentList.find(
                       (item) =>
-                        item.technicianId === tech.id && item.startTime === time
+                        item.technicianId === tech.id &&
+                        item.startTime === time
                     );
 
                     return (
@@ -465,14 +729,23 @@ function App() {
             </div>
           </div>
         </section>
+
         <ServiceTicketBuilder
           lineItems={ticketLineItems}
           setLineItems={setTicketLineItems}
           ticketStatus={ticketStatus}
           onSubmitTicket={handleSubmitTicket}
         />
+
         <MoneyPreview lineItems={ticketLineItems} />
       </main>
+
+      <AppointmentModal
+        isOpen={isAppointmentModalOpen}
+        onClose={() => setIsAppointmentModalOpen(false)}
+        onCreateAppointment={handleCreateAppointment}
+        timeSlots={timeSlots}
+      />
     </div>
   );
 }
