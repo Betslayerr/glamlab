@@ -34,6 +34,13 @@ const timeSlots = [
   "16:00",
 ];
 
+const workspaceTabs = [
+  { id: "schedule", label: "Schedule", icon: CalendarDays },
+  { id: "check-in", label: "Check-in", icon: Phone },
+  { id: "service-ticket", label: "Service Ticket", icon: ReceiptText },
+  { id: "money", label: "Money", icon: WalletCards },
+];
+
 function getCustomer(customerId) {
   return customers.find((customer) => customer.id === customerId);
 }
@@ -109,6 +116,41 @@ function StatCard({ label, value, icon: Icon, accent }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function WorkspaceTabs({ activeTab, onTabChange }) {
+  return (
+    <section className="rounded-3xl border border-slate-200 bg-white p-2 shadow-sm">
+      <div
+        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+        role="tablist"
+        aria-label="Workspace tabs"
+      >
+        {workspaceTabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => onTabChange(tab.id)}
+              className={`inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold transition ${
+                isActive
+                  ? "border border-slate-950 bg-slate-950 text-white shadow-sm"
+                  : "border border-slate-200 bg-white text-slate-600 hover:-translate-y-0.5 hover:bg-slate-50 hover:text-slate-950 hover:shadow-sm"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -635,6 +677,7 @@ function App() {
     "glamlab-ticket-status",
     "draft"
   );
+  const [activeTab, setActiveTab] = useState("schedule");
   const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState(null);
 
@@ -957,117 +1000,125 @@ function App() {
           />
         </section>
 
-        <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-          <CheckInKiosk
-            phoneInput={phoneInput}
-            setPhoneInput={setPhoneInput}
-            matchedAppointment={matchedAppointment}
-            searchMessage={searchMessage}
-            onFindAppointment={handleFindAppointment}
-            onCustomerCheckIn={handleCustomerCheckIn}
-            onJoinWalkInQueue={handleJoinWalkInQueue}
-          />
+        <WorkspaceTabs activeTab={activeTab} onTabChange={setActiveTab} />
 
-          <WalkInQueue
-            walkIns={walkIns}
-            claimForm={claimForm}
-            setClaimForm={setClaimForm}
-            onOpenClaimForm={handleOpenClaimForm}
-            onCancelClaim={handleCancelClaim}
-            onSubmitClaim={handleSubmitClaim}
-          />
-        </section>
+        {activeTab === "schedule" && (
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="rounded-2xl bg-blue-50 p-3 text-blue-700">
+                  <ClipboardList className="h-5 w-5" />
+                </div>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="rounded-2xl bg-blue-50 p-3 text-blue-700">
-                <ClipboardList className="h-5 w-5" />
-              </div>
+                <div>
+                  <h2 className="text-xl font-bold text-slate-950">
+                    Appointment Board
+                  </h2>
 
-              <div>
-                <h2 className="text-xl font-bold text-slate-950">
-                  Appointment Board
-                </h2>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  Track appointments, walk-ins, technicians, and live service
-                  status in one place.
-                </p>
-              </div>
-            </div>
-
-            <span className="inline-flex w-fit rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-700">
-              Live Day View
-            </span>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50 p-3">
-            <div className="grid min-w-[980px] grid-cols-[82px_repeat(4,1fr)] gap-2">
-              <div className="rounded-xl bg-white p-3 text-center text-xs font-bold uppercase tracking-wider text-slate-500 shadow-sm">
-                Time
-              </div>
-
-              {technicians.map((tech) => (
-                <div
-                  key={tech.id}
-                  className="rounded-xl bg-slate-950 p-3 text-white shadow-sm"
-                >
-                  <p className="text-sm font-bold leading-tight">{tech.name}</p>
-
-                  <p className="mt-1 text-xs font-medium text-slate-300">
-                    {tech.skills.slice(0, 2).join(" • ")}
+                  <p className="mt-1 text-sm text-slate-500">
+                    Track appointments, walk-ins, technicians, and live service
+                    status in one place.
                   </p>
                 </div>
-              ))}
+              </div>
 
-              {timeSlots.map((time) => (
-                <div key={time} className="contents">
-                  <div className="flex items-center justify-center rounded-xl bg-white p-3 text-xs font-bold text-slate-500 shadow-sm">
-                    {time}
-                  </div>
-
-                  {technicians.map((tech) => {
-                    const appointment = appointmentList.find(
-                      (item) =>
-                        item.technicianId === tech.id &&
-                        item.startTime === time
-                    );
-
-                    return (
-                      <div
-                        key={`${tech.id}-${time}`}
-                        className="min-h-[145px] rounded-xl border border-slate-200 bg-white/70 p-2"
-                      >
-                        {appointment ? (
-                          <AppointmentCard
-                            appointment={appointment}
-                            onClick={() =>
-                              setSelectedAppointmentId(appointment.id)
-                            }
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs font-semibold text-slate-300">
-                            Open
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+              <span className="inline-flex w-fit rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-700">
+                Live Day View
+              </span>
             </div>
-          </div>
-        </section>
 
-        <ServiceTicketBuilder
-          lineItems={ticketLineItems}
-          setLineItems={setTicketLineItems}
-          ticketStatus={ticketStatus}
-          onSubmitTicket={handleSubmitTicket}
-        />
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50 p-3">
+              <div className="grid min-w-[980px] grid-cols-[82px_repeat(4,1fr)] gap-2">
+                <div className="rounded-xl bg-white p-3 text-center text-xs font-bold uppercase tracking-wider text-slate-500 shadow-sm">
+                  Time
+                </div>
 
-        <MoneyPreview lineItems={ticketLineItems} />
+                {technicians.map((tech) => (
+                  <div
+                    key={tech.id}
+                    className="rounded-xl bg-slate-950 p-3 text-white shadow-sm"
+                  >
+                    <p className="text-sm font-bold leading-tight">{tech.name}</p>
+
+                    <p className="mt-1 text-xs font-medium text-slate-300">
+                      {tech.skills.slice(0, 2).join(" • ")}
+                    </p>
+                  </div>
+                ))}
+
+                {timeSlots.map((time) => (
+                  <div key={time} className="contents">
+                    <div className="flex items-center justify-center rounded-xl bg-white p-3 text-xs font-bold text-slate-500 shadow-sm">
+                      {time}
+                    </div>
+
+                    {technicians.map((tech) => {
+                      const appointment = appointmentList.find(
+                        (item) =>
+                          item.technicianId === tech.id &&
+                          item.startTime === time
+                      );
+
+                      return (
+                        <div
+                          key={`${tech.id}-${time}`}
+                          className="min-h-[145px] rounded-xl border border-slate-200 bg-white/70 p-2"
+                        >
+                          {appointment ? (
+                            <AppointmentCard
+                              appointment={appointment}
+                              onClick={() =>
+                                setSelectedAppointmentId(appointment.id)
+                              }
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs font-semibold text-slate-300">
+                              Open
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeTab === "check-in" && (
+          <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+            <CheckInKiosk
+              phoneInput={phoneInput}
+              setPhoneInput={setPhoneInput}
+              matchedAppointment={matchedAppointment}
+              searchMessage={searchMessage}
+              onFindAppointment={handleFindAppointment}
+              onCustomerCheckIn={handleCustomerCheckIn}
+              onJoinWalkInQueue={handleJoinWalkInQueue}
+            />
+
+            <WalkInQueue
+              walkIns={walkIns}
+              claimForm={claimForm}
+              setClaimForm={setClaimForm}
+              onOpenClaimForm={handleOpenClaimForm}
+              onCancelClaim={handleCancelClaim}
+              onSubmitClaim={handleSubmitClaim}
+            />
+          </section>
+        )}
+
+        {activeTab === "service-ticket" && (
+          <ServiceTicketBuilder
+            lineItems={ticketLineItems}
+            setLineItems={setTicketLineItems}
+            ticketStatus={ticketStatus}
+            onSubmitTicket={handleSubmitTicket}
+          />
+        )}
+
+        {activeTab === "money" && <MoneyPreview lineItems={ticketLineItems} />}
       </main>
 
       <AppointmentModal
