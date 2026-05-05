@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocalStorage } from "./hooks/useLocalStorage";
 import {
   CalendarDays,
   CheckCircle2,
@@ -618,13 +619,22 @@ function PreferenceRow({ label, value }) {
 }
 
 function App() {
-  const [appointmentList, setAppointmentList] = useState(initialAppointments);
+  const [appointmentList, setAppointmentList] = useLocalStorage(
+    "glamlab-appointments",
+    initialAppointments
+  );
   const [phoneInput, setPhoneInput] = useState("");
   const [matchedAppointment, setMatchedAppointment] = useState(null);
   const [searchMessage, setSearchMessage] = useState("");
-  const [walkIns, setWalkIns] = useState([]);
-  const [ticketLineItems, setTicketLineItems] = useState([]);
-  const [ticketStatus, setTicketStatus] = useState("draft");
+  const [walkIns, setWalkIns] = useLocalStorage("glamlab-walk-ins", []);
+  const [ticketLineItems, setTicketLineItems] = useLocalStorage(
+    "glamlab-ticket-line-items",
+    []
+  );
+  const [ticketStatus, setTicketStatus] = useLocalStorage(
+    "glamlab-ticket-status",
+    "draft"
+  );
   const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState(null);
 
@@ -651,6 +661,22 @@ function App() {
       ...currentAppointments,
       newAppointment,
     ]);
+  }
+  
+  function handleResetDemoData() {
+    const confirmed = window.confirm(
+      "Reset all demo data? This will clear new appointments, walk-ins, and ticket items."
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setAppointmentList(initialAppointments);
+    setWalkIns([]);
+    setTicketLineItems([]);
+    setTicketStatus("draft");
+    setSelectedAppointmentId(null);
   }
 
   function handleSubmitTicket() {
@@ -874,13 +900,22 @@ function App() {
             </div>
           </div>
 
-          <button
-            onClick={() => setIsAppointmentModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-700 hover:shadow-md"
-          >
-            <Plus className="h-4 w-4" />
-            New Appointment
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleResetDemoData}
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md"
+            >
+              Reset Demo
+            </button>
+
+            <button
+              onClick={() => setIsAppointmentModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-700 hover:shadow-md"
+            >
+              <Plus className="h-4 w-4" />
+              New Appointment
+            </button>
+          </div>
         </div>
       </header>
 
