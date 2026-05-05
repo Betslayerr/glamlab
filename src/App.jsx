@@ -79,43 +79,50 @@ function AppointmentCard({ appointment }) {
 
   const displayPhone = customer?.phone || appointment.walkInPhone;
 
+  const statusColorMap = {
+    booked: "border-l-4 border-l-slate-300",
+    confirmed: "border-l-4 border-l-blue-400",
+    checked_in: "border-l-4 border-l-emerald-400",
+    waiting: "border-l-4 border-l-amber-400",
+    in_service: "border-l-4 border-l-violet-400",
+    completed: "border-l-4 border-l-neutral-400",
+    paid: "border-l-4 border-l-slate-900",
+    cancelled: "border-l-4 border-l-red-400",
+    no_show: "border-l-4 border-l-orange-400",
+  };
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+    <div className={`rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition-all duration-200 hover:shadow-md hover:border-slate-300 ${statusColorMap[appointment.status] || "border-l-4 border-l-slate-200"}`}>
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="font-semibold text-slate-900">{displayName}</h3>
-          <p className="mt-1 text-sm text-slate-500">{service?.name}</p>
+        <div className="flex-1">
+          <h3 className="text-sm font-bold text-slate-900 leading-tight">{displayName}</h3>
+          <p className="mt-1 text-xs text-slate-600 font-medium">{service?.name}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {appointment.startTime} - {appointment.endTime}
+          </p>
         </div>
 
         <span
-          className={`rounded-full border px-2 py-1 text-xs font-semibold ${statusStyle}`}
+          className={`rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${statusStyle}`}
         >
           {formatStatus(appointment.status)}
         </span>
       </div>
 
-      <div className="mt-3 flex items-center justify-between text-sm">
-        <span className="text-slate-500">
-          {appointment.startTime} - {appointment.endTime}
-        </span>
-
+      <div className="mt-2 flex items-center justify-between text-xs">
         <span className="font-semibold text-slate-900">
           ${service?.price}
         </span>
       </div>
 
       {displayPhone && (
-        <p className="mt-2 text-xs text-slate-400">Phone: {displayPhone}</p>
+        <p className="mt-1.5 text-xs text-slate-400 truncate">📱 {displayPhone}</p>
       )}
 
       {appointment.checkedInAt && (
-        <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">
-          Checked in at {appointment.checkedInAt}
+        <p className="mt-1.5 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+          ✓ Checked in at {appointment.checkedInAt}
         </p>
-      )}
-
-      {appointment.notes && (
-        <p className="mt-2 text-xs text-slate-400">{appointment.notes}</p>
       )}
     </div>
   );
@@ -678,19 +685,18 @@ function App() {
           </div>
 
           <div className="overflow-x-auto">
-            <div className="grid min-w-[900px] grid-cols-[90px_repeat(4,1fr)] gap-3">
-              <div className="rounded-xl bg-slate-50 p-3 text-sm font-semibold text-slate-500">
+            <div className="grid min-w-[900px] grid-cols-[80px_repeat(4,1fr)] gap-2">
+              <div className="rounded-lg bg-slate-100 p-3 text-xs font-bold text-slate-600 uppercase tracking-wider">
                 Time
               </div>
 
               {technicians.map((tech) => (
                 <div
                   key={tech.id}
-                  className="rounded-xl bg-slate-900 p-3 text-sm font-semibold text-white"
+                  className="rounded-lg bg-gradient-to-b from-slate-800 to-slate-900 p-3 shadow-sm"
                 >
-                  {tech.name}
-
-                  <p className="mt-1 text-xs font-normal text-slate-300">
+                  <p className="text-sm font-bold text-white leading-tight">{tech.name}</p>
+                  <p className="mt-1 text-xs font-medium text-slate-300">
                     {tech.skills.slice(0, 2).join(" • ")}
                   </p>
                 </div>
@@ -698,7 +704,7 @@ function App() {
 
               {timeSlots.map((time) => (
                 <div key={time} className="contents">
-                  <div className="rounded-xl bg-slate-50 p-3 text-sm font-medium text-slate-500">
+                  <div className="rounded-lg bg-slate-100 p-3 text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center justify-center">
                     {time}
                   </div>
 
@@ -712,13 +718,13 @@ function App() {
                     return (
                       <div
                         key={`${tech.id}-${time}`}
-                        className="min-h-[130px] rounded-xl border border-dashed border-slate-200 bg-slate-50 p-2"
+                        className="min-h-[140px] rounded-lg bg-white border border-slate-200 p-2 transition-colors duration-200 hover:bg-slate-50"
                       >
                         {appointment ? (
                           <AppointmentCard appointment={appointment} />
                         ) : (
-                          <div className="flex h-full items-center justify-center text-xs text-slate-300">
-                            Open
+                          <div className="flex h-full items-center justify-center">
+                            <span className="text-xs text-slate-300 font-medium">—</span>
                           </div>
                         )}
                       </div>
