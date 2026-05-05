@@ -19,6 +19,13 @@ import {
 import AppointmentModal from "./components/AppointmentModal";
 import MoneyPreview from "./components/MoneyPreview";
 import ServiceTicketBuilder from "./components/ServiceTicketBuilder";
+import {
+  DecoButton,
+  DecoField,
+  DecoIconFrame,
+  DecoSectionHeader,
+  DecoStatusBadge,
+} from "./components/ui/Deco";
 import { appointments as initialAppointments } from "./data/appointments";
 import { customers } from "./data/customers";
 import { services } from "./data/services";
@@ -77,20 +84,20 @@ function addMinutesToTime(time, minutesToAdd) {
   });
 }
 
-function getStatusStyle(status) {
-  const styles = {
-    booked: "bg-slate-100 text-slate-700 border-slate-200",
-    confirmed: "bg-blue-100 text-blue-700 border-blue-200",
-    checked_in: "bg-emerald-100 text-emerald-700 border-emerald-200",
-    waiting: "bg-amber-100 text-amber-700 border-amber-200",
-    in_service: "bg-violet-100 text-violet-700 border-violet-200",
-    completed: "bg-neutral-100 text-neutral-700 border-neutral-200",
-    paid: "bg-slate-900 text-white border-slate-900",
-    cancelled: "bg-red-100 text-red-700 border-red-200",
-    no_show: "bg-orange-100 text-orange-700 border-orange-200",
+function getStatusTone(status) {
+  const tones = {
+    booked: "muted",
+    confirmed: "blue",
+    checked_in: "success",
+    waiting: "warning",
+    in_service: "gold",
+    completed: "muted",
+    paid: "gold",
+    cancelled: "danger",
+    no_show: "warning",
   };
 
-  return styles[status] || styles.booked;
+  return tones[status] || tones.booked;
 }
 
 function formatStatus(status) {
@@ -102,18 +109,25 @@ function formatStatus(status) {
 
 function StatCard({ label, value, icon: Icon, accent }) {
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <div className="group relative overflow-hidden border border-[rgba(212,175,55,0.36)] bg-white/95 p-5 shadow-[0_16px_40px_rgba(36,31,20,0.08)] transition duration-300 hover:-translate-y-0.5 hover:border-[var(--deco-gold)] hover:shadow-[0_20px_46px_rgba(36,31,20,0.12)]">
+      <span className="pointer-events-none absolute right-3 top-3 h-7 w-7 border-r border-t border-[rgba(212,175,55,0.55)]" />
+      <span className="pointer-events-none absolute bottom-3 left-3 h-7 w-7 border-b border-l border-[rgba(212,175,55,0.3)]" />
+
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+            {label}
+          </p>
+          <h2 className="font-display mt-2 text-3xl uppercase tracking-[0.08em] text-black">
             {value}
           </h2>
         </div>
 
-        <div className={`rounded-2xl p-3 ${accent}`}>
-          <Icon className="h-5 w-5" />
-        </div>
+        <DecoIconFrame
+          icon={Icon}
+          className={`h-11 w-11 border-[rgba(212,175,55,0.72)] shadow-none ${accent}`}
+          iconClassName="h-4 w-4"
+        />
       </div>
     </div>
   );
@@ -121,7 +135,7 @@ function StatCard({ label, value, icon: Icon, accent }) {
 
 function WorkspaceTabs({ activeTab, onTabChange }) {
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-2 shadow-sm">
+    <section className="border border-[rgba(212,175,55,0.34)] bg-white/90 p-2 shadow-[0_16px_40px_rgba(36,31,20,0.08)]">
       <div
         className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
         role="tablist"
@@ -132,21 +146,18 @@ function WorkspaceTabs({ activeTab, onTabChange }) {
           const isActive = activeTab === tab.id;
 
           return (
-            <button
+            <DecoButton
               key={tab.id}
               type="button"
+              variant={isActive ? "black" : "light"}
               role="tab"
               aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
-              className={`inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold transition ${
-                isActive
-                  ? "border border-slate-950 bg-slate-950 text-white shadow-sm"
-                  : "border border-slate-200 bg-white text-slate-600 hover:-translate-y-0.5 hover:bg-slate-50 hover:text-slate-950 hover:shadow-sm"
-              }`}
+              className="w-full min-h-12 px-4 py-3 tracking-[0.16em]"
             >
               <Icon className="h-4 w-4" />
               {tab.label}
-            </button>
+            </DecoButton>
           );
         })}
       </div>
@@ -160,7 +171,7 @@ function AppointmentCard({ appointment, onClick }) {
     : null;
 
   const service = getService(appointment.serviceId);
-  const statusStyle = getStatusStyle(appointment.status);
+  const statusTone = getStatusTone(appointment.status);
 
   const displayName =
     customer?.name || appointment.walkInName || "Walk-in Customer";
@@ -194,52 +205,57 @@ function AppointmentCard({ appointment, onClick }) {
           handleCardClick(event);
         }
       }}
-      className={`w-full rounded-2xl border border-l-4 border-slate-200 bg-white p-3 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:scale-[0.98] ${
+      className={`group relative w-full overflow-hidden border border-l-4 border-[rgba(36,31,20,0.1)] bg-white p-3 text-left shadow-[0_8px_22px_rgba(36,31,20,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[rgba(212,175,55,0.48)] hover:shadow-[0_14px_30px_rgba(36,31,20,0.11)] active:scale-[0.98] ${
         statusColorMap[appointment.status] || "border-l-slate-200"
       }`}
     >
+      <span className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r border-t border-[rgba(212,175,55,0.36)] opacity-0 transition group-hover:opacity-100" />
+
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-bold leading-tight text-slate-950">
+          <h3 className="truncate text-sm font-bold leading-tight text-black">
             {displayName}
           </h3>
 
-          <p className="mt-1 line-clamp-2 text-xs font-medium text-slate-600">
+          <p className="mt-1 line-clamp-2 text-xs font-semibold text-[#6e6658]">
             {service?.name}
           </p>
 
-          <div className="mt-2 flex items-center gap-1 text-xs text-slate-500">
-            <Clock className="h-3 w-3" />
+          <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-[#7c7468]">
+            <Clock className="h-3 w-3 text-[#b2922e]" />
             <span>
               {appointment.startTime} - {appointment.endTime}
             </span>
           </div>
         </div>
 
-        <span
-          className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold ${statusStyle}`}
+        <DecoStatusBadge
+          tone={statusTone}
+          className="shrink-0 bg-white/90 px-2 py-0.5 text-[10px] tracking-[0.12em]"
         >
           {formatStatus(appointment.status)}
-        </span>
+        </DecoStatusBadge>
       </div>
 
       <div className="mt-3 flex items-center justify-between text-xs">
-        <span className="font-bold text-slate-950">${service?.price}</span>
+        <span className="font-display text-base text-black">
+          ${service?.price}
+        </span>
 
-        <span className="rounded-full bg-slate-100 px-2 py-1 font-semibold text-slate-600">
+        <span className="border border-[rgba(212,175,55,0.32)] bg-[#fffaf0] px-2 py-1 font-bold uppercase tracking-[0.14em] text-[#8a6e14]">
           View details
         </span>
       </div>
 
       {displayPhone && (
-        <p className="mt-2 flex items-center gap-1 truncate text-xs text-slate-400">
-          <Phone className="h-3 w-3" />
+        <p className="mt-2 flex items-center gap-1 truncate text-xs font-medium text-[#8c8578]">
+          <Phone className="h-3 w-3 text-[#b2922e]" />
           {displayPhone}
         </p>
       )}
 
       {appointment.checkedInAt && (
-        <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+        <p className="mt-2 border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
           Checked in at {appointment.checkedInAt}
         </p>
       )}
@@ -257,52 +273,44 @@ function CheckInKiosk({
   onJoinWalkInQueue,
 }) {
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-5 flex items-start gap-3">
-        <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
-          <Phone className="h-5 w-5" />
-        </div>
+    <section className="border border-[rgba(212,175,55,0.34)] bg-white/95 p-6 shadow-[0_18px_46px_rgba(36,31,20,0.09)]">
+      <DecoSectionHeader
+        tone="light"
+        eyebrow="Customer Kiosk"
+        title="Customer Check-in"
+        description="Customers enter their phone number to check in or join the walk-in queue."
+        icon={Phone}
+      />
 
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
-            Customer Kiosk
-          </p>
+      <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+        <DecoField label="Phone Number">
+          <input
+            value={phoneInput}
+            onChange={(event) => setPhoneInput(event.target.value)}
+            placeholder="Enter phone number, e.g. 325-555-1234"
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none transition focus:border-[var(--deco-gold)] focus:bg-white"
+          />
+        </DecoField>
 
-          <h2 className="mt-1 text-xl font-bold text-slate-950">
-            Customer Check-in
-          </h2>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Customers enter their phone number to check in or join the walk-in queue.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3 md:flex-row">
-        <input
-          value={phoneInput}
-          onChange={(event) => setPhoneInput(event.target.value)}
-          placeholder="Enter phone number, e.g. 325-555-1234"
-          className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-slate-900 focus:bg-white"
-        />
-
-        <button
+        <DecoButton
+          type="button"
+          variant="black"
           onClick={onFindAppointment}
-          className="rounded-2xl bg-slate-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-700"
+          className="min-h-12 px-5 tracking-[0.16em]"
         >
           Find Appointment
-        </button>
+        </DecoButton>
       </div>
 
       {searchMessage && (
-        <p className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-600">
+        <p className="mt-4 border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-[#6e6658]">
           {searchMessage}
         </p>
       )}
 
       {matchedAppointments.length > 0 && (
-        <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-          <p className="text-sm font-bold text-emerald-700">
+        <div className="mt-5 border border-emerald-200 bg-emerald-50/80 p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
             Appointments Found
           </p>
 
@@ -314,51 +322,47 @@ function CheckInKiosk({
                 return (
                   <div
                     key={appointment.id}
-                    className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm"
+                    className="border border-emerald-100 bg-white p-4 shadow-sm"
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <h3 className="text-lg font-bold text-slate-950">
+                        <h3 className="text-lg font-bold text-black">
                           {customer?.name}
                         </h3>
 
-                        <p className="mt-1 text-sm text-slate-600">
+                        <p className="mt-1 text-sm font-medium text-[#6e6658]">
                           {service?.name} with {technician?.name}
                         </p>
 
-                        <p className="mt-1 flex items-center gap-1 text-sm text-slate-600">
-                          <Clock className="h-4 w-4 text-slate-400" />
+                        <p className="mt-1 flex items-center gap-1 text-sm font-semibold text-[#6e6658]">
+                          <Clock className="h-4 w-4 text-[#b2922e]" />
                           {appointment.startTime} - {appointment.endTime}
                         </p>
                       </div>
 
-                      <span
-                        className={`w-fit rounded-full border px-3 py-1 text-xs font-bold ${getStatusStyle(
-                          appointment.status
-                        )}`}
+                      <DecoStatusBadge
+                        tone={getStatusTone(appointment.status)}
+                        className="bg-white"
                       >
                         {formatStatus(appointment.status)}
-                      </span>
+                      </DecoStatusBadge>
                     </div>
 
                     {appointment.checkedInAt && (
-                      <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+                      <p className="mt-3 border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
                         Checked in at {appointment.checkedInAt}
                       </p>
                     )}
 
-                    <button
+                    <DecoButton
                       type="button"
                       disabled={isCheckedIn}
                       onClick={() => onCustomerCheckIn(appointment.id)}
-                      className={`mt-4 rounded-xl px-4 py-2 text-sm font-bold transition ${
-                        isCheckedIn
-                          ? "cursor-not-allowed bg-slate-100 text-slate-400"
-                          : "bg-emerald-600 text-white hover:bg-emerald-700"
-                      }`}
+                      variant={isCheckedIn ? "light" : "black"}
+                      className="mt-4 min-h-10 px-4 py-2 tracking-[0.14em]"
                     >
                       {isCheckedIn ? "Already Checked In" : "Check In Customer"}
-                    </button>
+                    </DecoButton>
                   </div>
                 );
               }
@@ -368,20 +372,24 @@ function CheckInKiosk({
       )}
 
       {searchMessage === "No appointment found for this phone number today." && (
-        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-          <p className="text-sm font-bold text-amber-700">Walk-in Option</p>
+        <div className="mt-5 border border-amber-200 bg-amber-50/90 p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">
+            Walk-in Option
+          </p>
 
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm font-medium text-[#6e6658]">
             Add this customer to the walk-in queue. A technician can claim them
             when available.
           </p>
 
-          <button
+          <DecoButton
+            type="button"
+            variant="solid"
             onClick={onJoinWalkInQueue}
-            className="mt-4 rounded-xl bg-amber-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-600"
+            className="mt-4 min-h-10 px-4 py-2 tracking-[0.14em]"
           >
             Join Walk-in Queue
-          </button>
+          </DecoButton>
         </div>
       )}
     </section>
@@ -397,35 +405,22 @@ function WalkInQueue({
   onSubmitClaim,
 }) {
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="rounded-2xl bg-amber-50 p-3 text-amber-700">
-            <Users className="h-5 w-5" />
-          </div>
-
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-amber-600">
-              Front Desk
-            </p>
-
-            <h2 className="mt-1 text-xl font-bold text-slate-950">
-              Walk-in Queue
-            </h2>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Walk-ins wait here until an available tech claims the customer.
-            </p>
-          </div>
-        </div>
-
-        <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-700">
-          {walkIns.length} waiting
-        </span>
-      </div>
+    <section className="border border-[rgba(212,175,55,0.34)] bg-white/95 p-6 shadow-[0_18px_46px_rgba(36,31,20,0.09)]">
+      <DecoSectionHeader
+        tone="light"
+        eyebrow="Front Desk"
+        title="Walk-in Queue"
+        description="Walk-ins wait here until an available tech claims the customer."
+        icon={Users}
+        action={
+          <DecoStatusBadge tone="warning" className="bg-amber-50 text-amber-700">
+            {walkIns.length} waiting
+          </DecoStatusBadge>
+        }
+      />
 
       {walkIns.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm font-medium text-slate-400">
+        <div className="border border-dashed border-[rgba(212,175,55,0.36)] bg-[#fffaf0] p-6 text-center text-sm font-semibold text-[#9b927f]">
           No walk-ins waiting.
         </div>
       ) : (
@@ -433,105 +428,119 @@ function WalkInQueue({
           {walkIns.map((walkIn, index) => (
             <div
               key={walkIn.id}
-              className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
+              className="border border-[rgba(212,175,55,0.24)] bg-[#fffaf0] p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="font-bold text-slate-950">
+                  <p className="font-bold text-black">
                     {index + 1}. {walkIn.name}
                   </p>
 
-                  <p className="text-sm text-slate-500">Phone: {walkIn.phone}</p>
+                  <p className="text-sm font-medium text-[#6e6658]">
+                    Phone: {walkIn.phone}
+                  </p>
 
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9b927f]">
                     Checked in at {walkIn.checkedInAt}
                   </p>
                 </div>
 
-                <button
+                <DecoButton
+                  type="button"
+                  variant="black"
                   onClick={() => onOpenClaimForm(walkIn)}
-                  className="rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-700"
+                  className="min-h-10 px-3 py-2 tracking-[0.14em]"
                 >
                   Claim
-                </button>
+                </DecoButton>
               </div>
 
               {claimForm.walkInId === walkIn.id && (
-                <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-                  <p className="mb-3 text-sm font-bold text-slate-950">
+                <div className="mt-4 border border-[rgba(212,175,55,0.3)] bg-white p-4">
+                  <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
                     Claim walk-in and add to calendar
                   </p>
 
                   <div className="grid gap-3 md:grid-cols-3">
-                    <select
-                      value={claimForm.technicianId}
-                      onChange={(event) =>
-                        setClaimForm((current) => ({
-                          ...current,
-                          technicianId: Number(event.target.value),
-                        }))
-                      }
-                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    >
-                      <option value="">Select tech</option>
-                      {technicians.map((tech) => (
-                        <option key={tech.id} value={tech.id}>
-                          {tech.name}
-                        </option>
-                      ))}
-                    </select>
+                    <DecoField label="Tech">
+                      <select
+                        value={claimForm.technicianId}
+                        onChange={(event) =>
+                          setClaimForm((current) => ({
+                            ...current,
+                            technicianId: Number(event.target.value),
+                          }))
+                        }
+                        className="deco-focus min-h-11 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-3 py-2 text-sm font-semibold text-black"
+                      >
+                        <option value="">Select tech</option>
+                        {technicians.map((tech) => (
+                          <option key={tech.id} value={tech.id}>
+                            {tech.name}
+                          </option>
+                        ))}
+                      </select>
+                    </DecoField>
 
-                    <select
-                      value={claimForm.serviceId}
-                      onChange={(event) =>
-                        setClaimForm((current) => ({
-                          ...current,
-                          serviceId: event.target.value,
-                        }))
-                      }
-                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    >
-                      <option value="">Select service</option>
-                      {services.slice(0, 12).map((service) => (
-                        <option key={service.id} value={service.id}>
-                          {service.name} — ${service.price}
-                        </option>
-                      ))}
-                    </select>
+                    <DecoField label="Service">
+                      <select
+                        value={claimForm.serviceId}
+                        onChange={(event) =>
+                          setClaimForm((current) => ({
+                            ...current,
+                            serviceId: event.target.value,
+                          }))
+                        }
+                        className="deco-focus min-h-11 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-3 py-2 text-sm font-semibold text-black"
+                      >
+                        <option value="">Select service</option>
+                        {services.slice(0, 12).map((service) => (
+                          <option key={service.id} value={service.id}>
+                            {service.name} — ${service.price}
+                          </option>
+                        ))}
+                      </select>
+                    </DecoField>
 
-                    <select
-                      value={claimForm.startTime}
-                      onChange={(event) =>
-                        setClaimForm((current) => ({
-                          ...current,
-                          startTime: event.target.value,
-                        }))
-                      }
-                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    >
-                      <option value="">Start time</option>
-                      {timeSlots.map((time) => (
-                        <option key={time} value={time}>
-                          {time}
-                        </option>
-                      ))}
-                    </select>
+                    <DecoField label="Start">
+                      <select
+                        value={claimForm.startTime}
+                        onChange={(event) =>
+                          setClaimForm((current) => ({
+                            ...current,
+                            startTime: event.target.value,
+                          }))
+                        }
+                        className="deco-focus min-h-11 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-3 py-2 text-sm font-semibold text-black"
+                      >
+                        <option value="">Start time</option>
+                        {timeSlots.map((time) => (
+                          <option key={time} value={time}>
+                            {time}
+                          </option>
+                        ))}
+                      </select>
+                    </DecoField>
                   </div>
 
                   <div className="mt-4 flex gap-2">
-                    <button
+                    <DecoButton
+                      type="button"
+                      variant="black"
                       onClick={onSubmitClaim}
-                      className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-700"
+                      className="min-h-10 px-4 py-2 tracking-[0.14em]"
                     >
                       Add to Calendar
-                    </button>
+                    </DecoButton>
 
-                    <button
+                    <DecoButton
+                      type="button"
+                      variant="light"
                       onClick={onCancelClaim}
-                      className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-50"
+                      className="min-h-10 px-4 py-2 tracking-[0.14em]"
                     >
                       Cancel
-                    </button>
+                    </DecoButton>
                   </div>
                 </div>
               )}
@@ -551,7 +560,7 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
   const customer = appointment.customerId ? getCustomer(appointment.customerId) : null;
   const service = getService(appointment.serviceId);
   const technician = getTechnician(appointment.technicianId);
-  const statusStyle = getStatusStyle(appointment.status);
+  const statusTone = getStatusTone(appointment.status);
 
   const displayName =
     customer?.name || appointment.walkInName || "Walk-in Customer";
@@ -561,22 +570,26 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-slate-900/20"
+        className="fixed inset-0 z-30 bg-black/30"
         onClick={onClose}
       />
 
-      <aside className="fixed right-0 top-0 z-40 h-screen w-full max-w-md overflow-y-auto border-l border-slate-200 bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white p-6">
+      <aside className="fixed right-0 top-0 z-40 h-screen w-full max-w-md overflow-y-auto border-l border-[rgba(212,175,55,0.45)] bg-[#fffaf0] shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[rgba(212,175,55,0.55)] bg-black p-6 text-[var(--deco-gold-bright)]">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-pink-600">
+            <p className="text-xs font-bold uppercase tracking-[0.24em] text-[var(--deco-gold)]">
               Appointment
             </p>
-            <h2 className="text-lg font-bold text-slate-950">Details</h2>
+            <h2 className="font-display mt-1 text-xl uppercase tracking-[0.18em]">
+              Details
+            </h2>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-full bg-slate-100 p-2 text-slate-600 transition hover:bg-slate-200"
+            aria-label="Close appointment details"
+            className="deco-focus border border-[rgba(212,175,55,0.55)] bg-[rgba(212,175,55,0.08)] p-2 text-[var(--deco-gold-bright)] transition hover:border-[var(--deco-gold)] hover:bg-[rgba(212,175,55,0.18)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -584,72 +597,74 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
 
         <div className="space-y-5 p-6">
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-              <UserRound className="h-4 w-4" />
-              Customer
+            <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+              <DecoIconFrame
+                icon={UserRound}
+                className="h-8 w-8 shadow-none"
+                iconClassName="h-3.5 w-3.5"
+              />
+              <span>Customer</span>
             </div>
 
-            <h3 className="mt-2 text-2xl font-bold text-slate-950">
+            <h3 className="mt-4 text-2xl font-bold text-black">
               {displayName}
             </h3>
 
             {displayPhone && (
-              <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
-                <Phone className="h-4 w-4" />
+              <p className="mt-1 flex items-center gap-2 text-sm font-medium text-[#6e6658]">
+                <Phone className="h-4 w-4 text-[#b2922e]" />
                 {displayPhone}
               </p>
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="border border-[rgba(212,175,55,0.28)] bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
                   Service
                 </p>
-                <p className="mt-1 font-bold text-slate-950">{service?.name}</p>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-2 font-bold text-black">{service?.name}</p>
+                <p className="mt-1 text-sm font-medium text-[#6e6658]">
                   ${service?.price} • {service?.duration} min
                 </p>
               </div>
 
-              <Scissors className="h-5 w-5 text-slate-400" />
+              <Scissors className="h-5 w-5 text-[#b2922e]" />
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+          <div className="border border-[rgba(212,175,55,0.28)] bg-white p-4 shadow-sm">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
               Appointment
             </p>
 
-            <div className="mt-3 space-y-2 text-sm text-slate-700">
+            <div className="mt-3 space-y-2 text-sm font-medium text-[#6e6658]">
               <p>
-                <span className="font-bold text-slate-950">Time:</span>{" "}
+                <span className="font-bold text-black">Time:</span>{" "}
                 {appointment.startTime} - {appointment.endTime}
               </p>
 
               <p>
-                <span className="font-bold text-slate-950">Technician:</span>{" "}
+                <span className="font-bold text-black">Technician:</span>{" "}
                 {technician?.name}
               </p>
 
-              <span
-                className={`inline-flex rounded-full border px-3 py-1 text-xs font-bold ${statusStyle}`}
-              >
+              <DecoStatusBadge tone={statusTone} className="bg-white">
                 {formatStatus(appointment.status)}
-              </span>
+              </DecoStatusBadge>
             </div>
           </div>
 
           {appointment.checkedInAt && (
-            <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">
+            <div className="border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">
               Checked in at {appointment.checkedInAt}
             </div>
           )}
 
           {customer && (
             <div>
-              <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
                 Customer Preferences
               </p>
 
@@ -670,11 +685,11 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
 
           {appointment.notes && (
             <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
                 Notes
               </p>
 
-              <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
+              <p className="border border-[rgba(212,175,55,0.22)] bg-white p-4 text-sm font-medium text-[#6e6658]">
                 {appointment.notes}
               </p>
             </div>
@@ -691,9 +706,9 @@ function PreferenceRow({ label, value }) {
   }
 
   return (
-    <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3">
-      <span className="text-sm text-slate-600">{label}</span>
-      <span className="text-sm font-bold text-slate-950">{value}</span>
+    <div className="flex items-center justify-between border border-[rgba(212,175,55,0.18)] bg-white p-3">
+      <span className="text-sm font-medium text-[#6e6658]">{label}</span>
+      <span className="text-sm font-bold text-black">{value}</span>
     </div>
   );
 }
@@ -970,40 +985,45 @@ function App() {
   }, 0);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-950">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="rounded-2xl bg-pink-50 p-2 text-pink-600">
-                <Scissors className="h-5 w-5" />
-              </div>
+    <div className="deco-dashboard-bg min-h-screen text-[#241f14]">
+      <header className="sticky top-0 z-20 border-b border-[rgba(212,175,55,0.32)] bg-[#fffaf0]/92 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <DecoIconFrame
+              icon={Scissors}
+              className="h-12 w-12 border-[var(--deco-gold)] bg-black text-[var(--deco-gold-bright)]"
+            />
 
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight">GlamLab</h1>
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.24em] text-[var(--deco-gold)]">
+                Today&apos;s Salon Flow
+              </p>
 
-                <p className="text-sm font-medium text-slate-500">
-                  Today’s Salon Flow
-                </p>
-              </div>
+              <h1 className="font-display mt-1 text-2xl uppercase tracking-[0.16em] text-black sm:text-3xl">
+                GlamLab
+              </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <button
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <DecoButton
+              type="button"
+              variant="light"
               onClick={handleResetDemoData}
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md"
+              className="min-h-11 px-4 tracking-[0.16em]"
             >
               Reset Demo
-            </button>
+            </DecoButton>
 
-            <button
+            <DecoButton
+              type="button"
+              variant="black"
               onClick={() => setIsAppointmentModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-700 hover:shadow-md"
+              className="min-h-11 px-4 tracking-[0.16em]"
             >
               <Plus className="h-4 w-4" />
               New Appointment
-            </button>
+            </DecoButton>
           </div>
         </div>
       </header>
@@ -1049,44 +1069,39 @@ function App() {
         <WorkspaceTabs activeTab={activeTab} onTabChange={setActiveTab} />
 
         {activeTab === "schedule" && (
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-              <div className="flex items-start gap-3">
-                <div className="rounded-2xl bg-blue-50 p-3 text-blue-700">
-                  <ClipboardList className="h-5 w-5" />
-                </div>
+          <section className="border border-[rgba(212,175,55,0.34)] bg-white/95 p-6 shadow-[0_18px_46px_rgba(36,31,20,0.09)]">
+            <DecoSectionHeader
+              tone="light"
+              eyebrow="Schedule"
+              title="Appointment Board"
+              description="Track appointments, walk-ins, technicians, and live service status in one readable day view."
+              icon={ClipboardList}
+              action={
+                <DecoStatusBadge
+                  tone="success"
+                  className="bg-emerald-50 text-emerald-700"
+                >
+                  Live Day View
+                </DecoStatusBadge>
+              }
+            />
 
-                <div>
-                  <h2 className="text-xl font-bold text-slate-950">
-                    Appointment Board
-                  </h2>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    Track appointments, walk-ins, technicians, and live service
-                    status in one place.
-                  </p>
-                </div>
-              </div>
-
-              <span className="inline-flex w-fit rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-700">
-                Live Day View
-              </span>
-            </div>
-
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <div className="overflow-x-auto border border-[rgba(212,175,55,0.28)] bg-[#fbf7ec]/80 p-3">
               <div className="grid min-w-[980px] grid-cols-[82px_repeat(4,1fr)] gap-2">
-                <div className="rounded-xl bg-white p-3 text-center text-xs font-bold uppercase tracking-wider text-slate-500 shadow-sm">
+                <div className="border border-[rgba(212,175,55,0.24)] bg-white p-3 text-center text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14] shadow-sm">
                   Time
                 </div>
 
                 {technicians.map((tech) => (
                   <div
                     key={tech.id}
-                    className="rounded-xl bg-slate-950 p-3 text-white shadow-sm"
+                    className="border border-[rgba(212,175,55,0.54)] bg-black p-3 text-[var(--deco-gold-bright)] shadow-sm"
                   >
-                    <p className="text-sm font-bold leading-tight">{tech.name}</p>
+                    <p className="font-display text-sm uppercase tracking-[0.12em] leading-tight">
+                      {tech.name}
+                    </p>
 
-                    <p className="mt-1 text-xs font-medium text-slate-300">
+                    <p className="mt-1 text-xs font-semibold text-[#d8cfae]">
                       {tech.skills.slice(0, 2).join(" • ")}
                     </p>
                   </div>
@@ -1094,7 +1109,7 @@ function App() {
 
                 {timeSlots.map((time) => (
                   <div key={time} className="contents">
-                    <div className="flex items-center justify-center rounded-xl bg-white p-3 text-xs font-bold text-slate-500 shadow-sm">
+                    <div className="flex items-center justify-center border border-[rgba(212,175,55,0.22)] bg-white p-3 text-xs font-bold text-[#7c7468] shadow-sm">
                       {time}
                     </div>
 
@@ -1108,7 +1123,7 @@ function App() {
                       return (
                         <div
                           key={`${tech.id}-${time}`}
-                          className="min-h-[145px] rounded-xl border border-slate-200 bg-white/70 p-2"
+                          className="min-h-[145px] border border-[rgba(212,175,55,0.18)] bg-white/85 p-2"
                         >
                           {appointment ? (
                             <AppointmentCard
@@ -1118,7 +1133,7 @@ function App() {
                               }
                             />
                           ) : (
-                            <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs font-semibold text-slate-300">
+                            <div className="flex h-full items-center justify-center border border-dashed border-[rgba(212,175,55,0.34)] bg-[#fffaf0] text-xs font-bold uppercase tracking-[0.18em] text-[#b0a48e]">
                               Open
                             </div>
                           )}

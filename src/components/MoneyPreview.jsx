@@ -1,4 +1,10 @@
 import { useState } from "react";
+import { WalletCards } from "lucide-react";
+import {
+  DecoField,
+  DecoSectionHeader,
+  DecoStatusBadge,
+} from "./ui/Deco";
 import { technicians } from "../data/technicians";
 import { calculateTicketSplit } from "../utils/money";
 
@@ -42,92 +48,123 @@ function MoneyPreview({ lineItems }) {
   const result = calculateTicketSplit(ticket, checkout);
 
   return (
-    <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-5">
-        <p className="text-sm font-semibold uppercase tracking-wide text-violet-600">
-          Money Engine
-        </p>
-        <h2 className="mt-1 text-xl font-bold">Live Service Ticket Split</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Calculates 60/40 service split, cash tips, card tips, and technician check payable from the ticket above.
-        </p>
-      </div>
+    <section className="mt-6 border border-[rgba(212,175,55,0.34)] bg-white/95 p-6 text-[#241f14] shadow-[0_18px_46px_rgba(36,31,20,0.09)]">
+      <DecoSectionHeader
+        tone="light"
+        eyebrow="Money Engine"
+        title="Live Service Ticket Split"
+        description="Calculates 60/40 service split, cash tips, card tips, and technician check payable from the ticket above."
+        icon={WalletCards}
+        action={
+          <DecoStatusBadge tone="gold" className="bg-[#fffaf0]">
+            Live Preview
+          </DecoStatusBadge>
+        }
+      />
 
       <div className="grid gap-3 md:grid-cols-5">
-        <input
-          value={cashServicePaid}
-          onChange={(event) => setCashServicePaid(event.target.value)}
-          placeholder="Cash service paid"
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
-        />
+        <DecoField label="Cash Service">
+          <input
+            value={cashServicePaid}
+            onChange={(event) => setCashServicePaid(event.target.value)}
+            placeholder="Cash service paid"
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none"
+          />
+        </DecoField>
 
-        <input
-          value={cardServicePaid}
-          onChange={(event) => setCardServicePaid(event.target.value)}
-          placeholder="Card service paid"
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
-        />
+        <DecoField label="Card Service">
+          <input
+            value={cardServicePaid}
+            onChange={(event) => setCardServicePaid(event.target.value)}
+            placeholder="Card service paid"
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none"
+          />
+        </DecoField>
 
-        <input
-          value={discount}
-          onChange={(event) => setDiscount(event.target.value)}
-          placeholder="Discount"
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
-        />
+        <DecoField label="Discount">
+          <input
+            value={discount}
+            onChange={(event) => setDiscount(event.target.value)}
+            placeholder="Discount"
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none"
+          />
+        </DecoField>
 
-        <input
-          value={cashTip}
-          onChange={(event) => setCashTip(event.target.value)}
-          placeholder="Cash tip"
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
-        />
+        <DecoField label="Cash Tip">
+          <input
+            value={cashTip}
+            onChange={(event) => setCashTip(event.target.value)}
+            placeholder="Cash tip"
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none"
+          />
+        </DecoField>
 
-        <input
-          value={cardTip}
-          onChange={(event) => setCardTip(event.target.value)}
-          placeholder="Card tip"
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
-        />
+        <DecoField label="Card Tip">
+          <input
+            value={cardTip}
+            onChange={(event) => setCardTip(event.target.value)}
+            placeholder="Card tip"
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none"
+          />
+        </DecoField>
       </div>
 
       <div className="mt-3">
-        <select
-          value={tipTechnicianId}
-          onChange={(event) => setTipTechnicianId(event.target.value)}
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
-        >
-          {technicians.map((technician) => (
-            <option key={technician.id} value={technician.id}>
-              Tip assigned to {technician.name}
-            </option>
-          ))}
-        </select>
+        <DecoField label="Tip Technician">
+          <select
+            value={tipTechnicianId}
+            onChange={(event) => setTipTechnicianId(event.target.value)}
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none sm:w-auto"
+          >
+            {technicians.map((technician) => (
+              <option key={technician.id} value={technician.id}>
+                Tip assigned to {technician.name}
+              </option>
+            ))}
+          </select>
+        </DecoField>
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-4">
-        <div className="rounded-2xl bg-slate-50 p-4">
-          <p className="text-sm text-slate-500">Gross Service Total</p>
-          <p className="mt-1 text-2xl font-bold">${result.grossServiceTotal}</p>
+        <div className="border border-[rgba(212,175,55,0.24)] bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8a6e14]">
+            Gross Service Total
+          </p>
+          <p className="font-display mt-2 text-3xl text-black">
+            ${result.grossServiceTotal}
+          </p>
         </div>
 
-        <div className="rounded-2xl bg-slate-50 p-4">
-          <p className="text-sm text-slate-500">Owner Net Share</p>
-          <p className="mt-1 text-2xl font-bold">${result.ownerNetShare}</p>
+        <div className="border border-[rgba(212,175,55,0.24)] bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8a6e14]">
+            Owner Net Share
+          </p>
+          <p className="font-display mt-2 text-3xl text-black">
+            ${result.ownerNetShare}
+          </p>
         </div>
 
-        <div className="rounded-2xl bg-slate-50 p-4">
-          <p className="text-sm text-slate-500">Card Tips Payable</p>
-          <p className="mt-1 text-2xl font-bold">${result.totalCardTipsPayable}</p>
+        <div className="border border-[rgba(212,175,55,0.24)] bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#8a6e14]">
+            Card Tips Payable
+          </p>
+          <p className="font-display mt-2 text-3xl text-black">
+            ${result.totalCardTipsPayable}
+          </p>
         </div>
 
-        <div className="rounded-2xl bg-slate-50 p-4">
-          <p className="text-sm text-slate-500">Total Check Payable</p>
-          <p className="mt-1 text-2xl font-bold">${result.totalCheckPayable}</p>
+        <div className="border border-[rgba(212,175,55,0.24)] bg-black p-4 text-[var(--deco-gold-bright)] shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--deco-gold)]">
+            Total Check Payable
+          </p>
+          <p className="font-display mt-2 text-3xl">
+            ${result.totalCheckPayable}
+          </p>
         </div>
       </div>
 
-      <div className="mt-5 rounded-2xl border border-slate-200">
-        <div className="grid grid-cols-5 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">
+      <div className="mt-5 overflow-x-auto border border-[rgba(212,175,55,0.28)]">
+        <div className="grid min-w-[820px] grid-cols-5 border-b border-[rgba(212,175,55,0.22)] bg-black px-4 py-3 text-xs font-bold uppercase tracking-[0.18em] text-[var(--deco-gold-bright)]">
           <span>Technician</span>
           <span>Service Amount</span>
           <span>Commission 60%</span>
@@ -136,28 +173,28 @@ function MoneyPreview({ lineItems }) {
         </div>
 
         {result.technicianPayouts.length === 0 ? (
-          <div className="p-6 text-center text-sm text-slate-400">
+          <div className="min-w-[820px] bg-white p-6 text-center text-sm font-semibold text-[#9b927f]">
             Add service ticket line items to calculate technician payout.
           </div>
         ) : (
           result.technicianPayouts.map((tech) => (
             <div
               key={tech.technicianId}
-              className="grid grid-cols-5 px-4 py-3 text-sm text-slate-700"
+              className="grid min-w-[820px] grid-cols-5 border-b border-[rgba(212,175,55,0.16)] bg-white px-4 py-3 text-sm font-medium text-[#6e6658] last:border-b-0"
             >
-              <span className="font-semibold">
+              <span className="font-bold text-black">
                 {getTechnicianName(tech.technicianId)}
               </span>
               <span>${tech.serviceAmount}</span>
               <span>${tech.technicianCommission}</span>
               <span>${tech.cashTipKept}</span>
-              <span className="font-semibold">${tech.checkPayable}</span>
+              <span className="font-bold text-black">${tech.checkPayable}</span>
             </div>
           ))
         )}
       </div>
 
-      <div className="mt-4 rounded-2xl bg-violet-50 p-4 text-sm text-violet-700">
+      <div className="mt-4 border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] p-4 text-sm font-semibold text-[#6e6658]">
         Discount is owner-side only. Cash tips are kept immediately by technicians.
         Card tips and service commission are included in the technician check.
       </div>

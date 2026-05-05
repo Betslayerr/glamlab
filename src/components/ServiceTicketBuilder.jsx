@@ -1,4 +1,10 @@
 import { useState } from "react";
+import {
+  DecoButton,
+  DecoField,
+  DecoSectionHeader,
+  DecoStatusBadge,
+} from "./ui/Deco";
 import { services } from "../data/services";
 import { technicians } from "../data/technicians";
 
@@ -87,99 +93,103 @@ function ServiceTicketBuilder({
   );
 
   return (
-    <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-pink-600">
-            Service Ticket
-          </p>
-
-          <h2 className="mt-1 text-xl font-bold">Build Service Ticket</h2>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Technicians add the actual services performed before checkout. Each
-            line item is tied to a technician for accurate 60/40 split.
-          </p>
-        </div>
-
-        <span
-          className={`rounded-full px-3 py-1 text-sm font-semibold ${
-            ticketStatus === "draft"
-              ? "bg-slate-100 text-slate-700"
-              : "bg-emerald-100 text-emerald-700"
-          }`}
-        >
-          {ticketStatus === "draft" ? "Draft" : "Ready for Checkout"}
-        </span>
-      </div>
+    <section className="mt-6 border border-[rgba(212,175,55,0.34)] bg-white/95 p-6 text-[#241f14] shadow-[0_18px_46px_rgba(36,31,20,0.09)]">
+      <DecoSectionHeader
+        tone="light"
+        eyebrow="Service Ticket"
+        title="Build Service Ticket"
+        description="Technicians add the actual services performed before checkout. Each line item is tied to a technician for accurate 60/40 split."
+        action={
+          <DecoStatusBadge
+            tone={ticketStatus === "draft" ? "muted" : "success"}
+            className={
+              ticketStatus === "draft"
+                ? "bg-[#fffaf0] text-[#6e6658]"
+                : "bg-emerald-50 text-emerald-700"
+            }
+          >
+            {ticketStatus === "draft" ? "Draft" : "Ready for Checkout"}
+          </DecoStatusBadge>
+        }
+      />
 
       <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr_0.7fr]">
-        <select
-          value={selectedServiceId}
-          disabled={isLocked}
-          onChange={(event) => handleServiceChange(event.target.value)}
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
-        >
-          <option value="">Select service</option>
-          {services.map((service) => (
-            <option key={service.id} value={service.id}>
-              {service.name} — {service.priceLabel || `$${service.price}`}
-            </option>
-          ))}
-        </select>
+        <DecoField label="Service">
+          <select
+            value={selectedServiceId}
+            disabled={isLocked}
+            onChange={(event) => handleServiceChange(event.target.value)}
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none disabled:bg-slate-100 disabled:text-slate-400"
+          >
+            <option value="">Select service</option>
+            {services.map((service) => (
+              <option key={service.id} value={service.id}>
+                {service.name} — {service.priceLabel || `$${service.price}`}
+              </option>
+            ))}
+          </select>
+        </DecoField>
 
-        <select
-          value={selectedTechnicianId}
-          disabled={isLocked}
-          onChange={(event) => setSelectedTechnicianId(event.target.value)}
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
-        >
-          <option value="">Select technician</option>
-          {technicians.map((technician) => (
-            <option key={technician.id} value={technician.id}>
-              {technician.name}
-            </option>
-          ))}
-        </select>
+        <DecoField label="Technician">
+          <select
+            value={selectedTechnicianId}
+            disabled={isLocked}
+            onChange={(event) => setSelectedTechnicianId(event.target.value)}
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none disabled:bg-slate-100 disabled:text-slate-400"
+          >
+            <option value="">Select technician</option>
+            {technicians.map((technician) => (
+              <option key={technician.id} value={technician.id}>
+                {technician.name}
+              </option>
+            ))}
+          </select>
+        </DecoField>
 
-        <input
-          value={finalAmount}
-          disabled={isLocked}
-          onChange={(event) => setFinalAmount(event.target.value)}
-          placeholder="Final $"
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
-        />
+        <DecoField label="Final Amount">
+          <input
+            value={finalAmount}
+            disabled={isLocked}
+            onChange={(event) => setFinalAmount(event.target.value)}
+            placeholder="Final $"
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none disabled:bg-slate-100 disabled:text-slate-400"
+          />
+        </DecoField>
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-[1fr_auto]">
-        <input
-          value={note}
-          disabled={isLocked}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Note, e.g. long nails, chrome, design..."
-          className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
-        />
+        <DecoField label="Note">
+          <input
+            value={note}
+            disabled={isLocked}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Note, e.g. long nails, chrome, design..."
+            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none disabled:bg-slate-100 disabled:text-slate-400"
+          />
+        </DecoField>
 
-        <button
+        <DecoButton
+          type="button"
+          variant="black"
           onClick={handleAddLineItem}
           disabled={isLocked}
-          className="rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="self-end px-5 py-3 tracking-[0.16em]"
         >
           Add Line Item
-        </button>
+        </DecoButton>
       </div>
 
       {selectedService && (
-        <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
+        <div className="mt-4 border border-[rgba(212,175,55,0.24)] bg-[#fffaf0] p-4 text-sm font-medium text-[#6e6658]">
           Selected:{" "}
-          <span className="font-semibold">{selectedService.name}</span> •
+          <span className="font-bold text-black">{selectedService.name}</span> •
           Category: {selectedService.category} • Estimated duration:{" "}
           {selectedService.duration} min
         </div>
       )}
 
-      <div className="mt-5 rounded-2xl border border-slate-200">
-        <div className="grid grid-cols-[1.2fr_0.8fr_0.7fr_0.8fr_auto] border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">
+      <div className="mt-5 overflow-x-auto border border-[rgba(212,175,55,0.28)]">
+        <div className="grid min-w-[760px] grid-cols-[1.2fr_0.8fr_0.7fr_0.8fr_auto] border-b border-[rgba(212,175,55,0.22)] bg-black px-4 py-3 text-xs font-bold uppercase tracking-[0.18em] text-[var(--deco-gold-bright)]">
           <span>Service</span>
           <span>Technician</span>
           <span>Amount</span>
@@ -188,34 +198,38 @@ function ServiceTicketBuilder({
         </div>
 
         {lineItems.length === 0 ? (
-          <div className="p-6 text-center text-sm text-slate-400">
+          <div className="min-w-[760px] bg-white p-6 text-center text-sm font-semibold text-[#9b927f]">
             No services added yet.
           </div>
         ) : (
           lineItems.map((item) => (
             <div
               key={item.id}
-              className="grid grid-cols-[1.2fr_0.8fr_0.7fr_0.8fr_auto] items-center border-b border-slate-100 px-4 py-3 text-sm text-slate-700 last:border-b-0"
+              className="grid min-w-[760px] grid-cols-[1.2fr_0.8fr_0.7fr_0.8fr_auto] items-center border-b border-[rgba(212,175,55,0.16)] bg-white px-4 py-3 text-sm font-medium text-[#6e6658] last:border-b-0"
             >
               <span>
-                <span className="font-semibold">{item.serviceName}</span>
-                <p className="text-xs text-slate-400">{item.category}</p>
+                <span className="font-bold text-black">{item.serviceName}</span>
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9b927f]">
+                  {item.category}
+                </p>
               </span>
 
               <span>{getTechnicianName(item.technicianId)}</span>
 
-              <span className="font-semibold">${item.finalAmount}</span>
+              <span className="font-bold text-black">${item.finalAmount}</span>
 
-              <span className="text-slate-500">{item.note || "—"}</span>
+              <span>{item.note || "—"}</span>
 
               <span>
                 {!isLocked && (
-                  <button
+                  <DecoButton
+                    type="button"
+                    variant="danger"
                     onClick={() => handleRemoveLineItem(item.id)}
-                    className="rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    className="min-h-8 px-2 py-1 tracking-[0.12em]"
                   >
                     Remove
-                  </button>
+                  </DecoButton>
                 )}
               </span>
             </div>
@@ -223,35 +237,39 @@ function ServiceTicketBuilder({
         )}
       </div>
 
-      <div className="mt-5 flex items-center justify-between rounded-2xl bg-pink-50 p-4">
+      <div className="mt-5 flex items-center justify-between border border-[rgba(212,175,55,0.34)] bg-[#fffaf0] p-4">
         <div>
-          <p className="text-sm font-semibold text-pink-700">Ticket Total</p>
-          <p className="text-xs text-pink-600">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+            Ticket Total
+          </p>
+          <p className="text-xs font-semibold text-[#6e6658]">
             This total will be used for checkout and technician split.
           </p>
         </div>
 
-        <p className="text-2xl font-bold text-pink-700">${ticketTotal}</p>
+        <p className="font-display text-3xl text-black">${ticketTotal}</p>
       </div>
 
-      <div className="mt-4 flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4">
+      <div className="mt-4 flex flex-col gap-4 border border-[rgba(212,175,55,0.24)] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-semibold text-slate-900">
+          <p className="text-sm font-bold text-black">
             Ticket Workflow
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs font-medium text-[#6e6658]">
             Submit the ticket when the technician finishes entering the actual
             services performed.
           </p>
         </div>
 
-        <button
+        <DecoButton
+          type="button"
+          variant="black"
           onClick={onSubmitTicket}
           disabled={isLocked}
-          className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="min-h-10 px-4 py-2 tracking-[0.14em]"
         >
           Submit Ticket
-        </button>
+        </DecoButton>
       </div>
     </section>
   );
