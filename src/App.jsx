@@ -17,6 +17,10 @@ const timeSlots = [
   "16:00",
 ];
 
+function normalizePhone(phone) {
+  return String(phone || "").replace(/\D/g, "");
+}
+
 function getCustomer(customerId) {
   return customers.find((customer) => customer.id === customerId);
 }
@@ -433,51 +437,58 @@ function App() {
     setTicketStatus("ready_for_checkout");
   }
 
-  function handleFindAppointment() {
-    const cleanInput = phoneInput.trim();
+function handleFindAppointment() {
+  const cleanInput = phoneInput.trim();
+  const normalizedInput = normalizePhone(cleanInput);
 
-    if (!cleanInput) {
-      setMatchedAppointment(null);
-      setSearchMessage("Please enter a phone number.");
-      return;
-    }
-
-    const customer = customers.find((item) => item.phone === cleanInput);
-
-    if (!customer) {
-      setMatchedAppointment(null);
-      setSearchMessage("No appointment found for this phone number today.");
-      return;
-    }
-
-    const appointment = appointmentList.find(
-      (item) => item.customerId === customer.id && item.status !== "cancelled"
-    );
-
-    if (!appointment) {
-      setMatchedAppointment(null);
-      setSearchMessage("No appointment found for this phone number today.");
-      return;
-    }
-
-    if (appointment.status === "checked_in") {
-      setMatchedAppointment(null);
-      setSearchMessage(`${customer.name} is already checked in.`);
-      return;
-    }
-
-    const service = getService(appointment.serviceId);
-    const technician = getTechnician(appointment.technicianId);
-
-    setMatchedAppointment({
-      appointment,
-      customer,
-      service,
-      technician,
-    });
-
-    setSearchMessage("");
+  if (!normalizedInput) {
+    setMatchedAppointment(null);
+    setSearchMessage("Please enter a phone number.");
+    return;
   }
+
+  const customer = customers.find(
+    (item) => normalizePhone(item.phone) === normalizedInput
+  );
+
+  if (!customer) {
+    setMatchedAppointment(null);
+    setSearchMessage(
+      `No customer found for ${cleanInput}. Try entering the 10-digit phone number.`
+    );
+    return;
+  }
+
+  const appointment = appointmentList.find(
+    (item) => item.customerId === customer.id && item.status !== "cancelled"
+  );
+
+  if (!appointment) {
+    setMatchedAppointment(null);
+    setSearchMessage(
+      `${customer.name} was found, but no active appointment was found today.`
+    );
+    return;
+  }
+
+  if (appointment.status === "checked_in") {
+    setMatchedAppointment(null);
+    setSearchMessage(`${customer.name} is already checked in.`);
+    return;
+  }
+
+  const service = getService(appointment.serviceId);
+  const technician = getTechnician(appointment.technicianId);
+
+  setMatchedAppointment({
+    appointment,
+    customer,
+    service,
+    technician,
+  });
+
+  setSearchMessage("");
+}
 
   function handleCustomerCheckIn(appointmentId) {
     const now = getCurrentTime();
@@ -501,35 +512,36 @@ function App() {
     setPhoneInput("");
   }
 
-  function handleJoinWalkInQueue() {
-    const cleanInput = phoneInput.trim();
+function handleJoinWalkInQueue() {
+  const cleanInput = phoneInput.trim();
+  const normalizedInput = normalizePhone(cleanInput);
 
-    if (!cleanInput) {
-      setSearchMessage(
-        "Please enter a phone number before joining the walk-in queue."
-      );
-      return;
-    }
-
-    const existingCustomer = customers.find(
-      (customer) => customer.phone === cleanInput
-    );
-
-    const walkIn = {
-      id: Date.now(),
-      name: existingCustomer?.name || "Walk-in Customer",
-      phone: cleanInput,
-      status: "waiting",
-      checkedInAt: getCurrentTime(),
-    };
-
-    setWalkIns((currentWalkIns) => [...currentWalkIns, walkIn]);
-    setMatchedAppointment(null);
+  if (!normalizedInput) {
     setSearchMessage(
-      "Walk-in customer added to queue. A technician can claim them when available."
+      "Please enter a phone number before joining the walk-in queue."
     );
-    setPhoneInput("");
+    return;
   }
+
+  const existingCustomer = customers.find(
+    (customer) => normalizePhone(customer.phone) === normalizedInput
+  );
+
+  const walkIn = {
+    id: Date.now(),
+    name: existingCustomer?.name || "Walk-in Customer",
+    phone: cleanInput,
+    status: "waiting",
+    checkedInAt: getCurrentTime(),
+  };
+
+  setWalkIns((currentWalkIns) => [...currentWalkIns, walkIn]);
+  setMatchedAppointment(null);
+  setSearchMessage(
+    "Walk-in customer added to queue. A technician can claim them when available."
+  );
+  setPhoneInput("");
+}
 
   function handleOpenClaimForm(walkIn) {
     setClaimForm({
