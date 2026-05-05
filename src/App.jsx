@@ -20,12 +20,12 @@ import AppointmentModal from "./components/AppointmentModal";
 import MoneyPreview from "./components/MoneyPreview";
 import ServiceTicketBuilder from "./components/ServiceTicketBuilder";
 import {
-  DecoButton,
-  DecoField,
-  DecoIconFrame,
-  DecoSectionHeader,
-  DecoStatusBadge,
-} from "./components/ui/Deco";
+  ClayButton,
+  ClayField,
+  ClayIconOrb,
+  ClaySectionHeader,
+  ClayStatusBadge,
+} from "./components/ui/Clay";
 import { appointments as initialAppointments } from "./data/appointments";
 import { customers } from "./data/customers";
 import { services } from "./data/services";
@@ -87,14 +87,14 @@ function addMinutesToTime(time, minutesToAdd) {
 function getStatusTone(status) {
   const tones = {
     booked: "muted",
-    confirmed: "blue",
-    checked_in: "success",
-    waiting: "warning",
-    in_service: "gold",
+    confirmed: "sky",
+    checked_in: "emerald",
+    waiting: "amber",
+    in_service: "violet",
     completed: "muted",
-    paid: "gold",
-    cancelled: "danger",
-    no_show: "warning",
+    paid: "pink",
+    cancelled: "rose",
+    no_show: "amber",
   };
 
   return tones[status] || tones.booked;
@@ -109,23 +109,21 @@ function formatStatus(status) {
 
 function StatCard({ label, value, icon: Icon, accent }) {
   return (
-    <div className="group relative overflow-hidden border border-[rgba(212,175,55,0.36)] bg-white/95 p-5 shadow-[0_16px_40px_rgba(36,31,20,0.08)] transition duration-300 hover:-translate-y-0.5 hover:border-[var(--deco-gold)] hover:shadow-[0_20px_46px_rgba(36,31,20,0.12)]">
-      <span className="pointer-events-none absolute right-3 top-3 h-7 w-7 border-r border-t border-[rgba(212,175,55,0.55)]" />
-      <span className="pointer-events-none absolute bottom-3 left-3 h-7 w-7 border-b border-l border-[rgba(212,175,55,0.3)]" />
-
+    <div className="clay-card group rounded-[32px] p-5 transition duration-200 hover:-translate-y-1">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+          <p className="text-sm font-extrabold text-[var(--clay-muted)]">
             {label}
           </p>
-          <h2 className="font-display mt-2 text-3xl uppercase tracking-[0.08em] text-black">
+          <h2 className="mt-2 text-3xl font-black tracking-tight text-[var(--clay-text)]">
             {value}
           </h2>
         </div>
 
-        <DecoIconFrame
+        <ClayIconOrb
           icon={Icon}
-          className={`h-11 w-11 border-[rgba(212,175,55,0.72)] shadow-none ${accent}`}
+          tone={accent}
+          className="h-12 w-12"
           iconClassName="h-4 w-4"
         />
       </div>
@@ -135,7 +133,7 @@ function StatCard({ label, value, icon: Icon, accent }) {
 
 function WorkspaceTabs({ activeTab, onTabChange }) {
   return (
-    <section className="border border-[rgba(212,175,55,0.34)] bg-white/90 p-2 shadow-[0_16px_40px_rgba(36,31,20,0.08)]">
+    <section className="clay-card rounded-[32px] p-2">
       <div
         className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
         role="tablist"
@@ -146,18 +144,20 @@ function WorkspaceTabs({ activeTab, onTabChange }) {
           const isActive = activeTab === tab.id;
 
           return (
-            <DecoButton
+            <ClayButton
               key={tab.id}
               type="button"
-              variant={isActive ? "black" : "light"}
+              variant={isActive ? "primary" : "soft"}
               role="tab"
               aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
-              className="w-full min-h-12 px-4 py-3 tracking-[0.16em]"
+              className={`min-h-12 w-full rounded-[28px] px-4 py-3 ${
+                isActive ? "shadow-[10px_10px_22px_rgba(124,58,237,0.28)]" : ""
+              }`}
             >
               <Icon className="h-4 w-4" />
               {tab.label}
-            </DecoButton>
+            </ClayButton>
           );
         })}
       </div>
@@ -180,14 +180,14 @@ function AppointmentCard({ appointment, onClick }) {
 
   const statusColorMap = {
     booked: "border-l-slate-300",
-    confirmed: "border-l-blue-400",
+    confirmed: "border-l-sky-400",
     checked_in: "border-l-emerald-400",
     waiting: "border-l-amber-400",
-    in_service: "border-l-violet-400",
-    completed: "border-l-neutral-400",
-    paid: "border-l-slate-900",
-    cancelled: "border-l-red-400",
-    no_show: "border-l-orange-400",
+    in_service: "border-l-violet-500",
+    completed: "border-l-slate-300",
+    paid: "border-l-pink-500",
+    cancelled: "border-l-rose-400",
+    no_show: "border-l-amber-500",
   };
 
   function handleCardClick(event) {
@@ -205,57 +205,55 @@ function AppointmentCard({ appointment, onClick }) {
           handleCardClick(event);
         }
       }}
-      className={`group relative w-full overflow-hidden border border-l-4 border-[rgba(36,31,20,0.1)] bg-white p-3 text-left shadow-[0_8px_22px_rgba(36,31,20,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[rgba(212,175,55,0.48)] hover:shadow-[0_14px_30px_rgba(36,31,20,0.11)] active:scale-[0.98] ${
+      className={`clay-card group relative w-full overflow-hidden rounded-[24px] border border-l-8 bg-white/78 p-3 text-left transition-all duration-200 hover:-translate-y-1 active:scale-95 ${
         statusColorMap[appointment.status] || "border-l-slate-200"
       }`}
     >
-      <span className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r border-t border-[rgba(212,175,55,0.36)] opacity-0 transition group-hover:opacity-100" />
-
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-bold leading-tight text-black">
+          <h3 className="truncate text-sm font-black leading-tight text-[var(--clay-text)]">
             {displayName}
           </h3>
 
-          <p className="mt-1 line-clamp-2 text-xs font-semibold text-[#6e6658]">
+          <p className="mt-1 line-clamp-2 text-xs font-bold text-[var(--clay-muted)]">
             {service?.name}
           </p>
 
-          <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-[#7c7468]">
-            <Clock className="h-3 w-3 text-[#b2922e]" />
+          <div className="mt-2 flex items-center gap-1 text-xs font-bold text-[var(--clay-muted)]">
+            <Clock className="h-3 w-3 text-[var(--clay-accent)]" />
             <span>
               {appointment.startTime} - {appointment.endTime}
             </span>
           </div>
         </div>
 
-        <DecoStatusBadge
+        <ClayStatusBadge
           tone={statusTone}
-          className="shrink-0 bg-white/90 px-2 py-0.5 text-[10px] tracking-[0.12em]"
+          className="shrink-0 px-2 py-0.5 text-[10px]"
         >
           {formatStatus(appointment.status)}
-        </DecoStatusBadge>
+        </ClayStatusBadge>
       </div>
 
       <div className="mt-3 flex items-center justify-between text-xs">
-        <span className="font-display text-base text-black">
+        <span className="text-base font-black text-[var(--clay-text)]">
           ${service?.price}
         </span>
 
-        <span className="border border-[rgba(212,175,55,0.32)] bg-[#fffaf0] px-2 py-1 font-bold uppercase tracking-[0.14em] text-[#8a6e14]">
+        <span className="rounded-full bg-violet-100/80 px-2.5 py-1 font-extrabold text-violet-700 shadow-[inset_3px_3px_8px_rgba(185,177,203,0.18),inset_-3px_-3px_8px_rgba(255,255,255,0.75)]">
           View details
         </span>
       </div>
 
       {displayPhone && (
-        <p className="mt-2 flex items-center gap-1 truncate text-xs font-medium text-[#8c8578]">
-          <Phone className="h-3 w-3 text-[#b2922e]" />
+        <p className="mt-2 flex items-center gap-1 truncate text-xs font-bold text-[var(--clay-muted)]">
+          <Phone className="h-3 w-3 text-[var(--clay-sky)]" />
           {displayPhone}
         </p>
       )}
 
       {appointment.checkedInAt && (
-        <p className="mt-2 border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+        <p className="mt-2 rounded-[18px] bg-emerald-100/80 px-2 py-1 text-xs font-extrabold text-emerald-700">
           Checked in at {appointment.checkedInAt}
         </p>
       )}
@@ -273,44 +271,44 @@ function CheckInKiosk({
   onJoinWalkInQueue,
 }) {
   return (
-    <section className="border border-[rgba(212,175,55,0.34)] bg-white/95 p-6 shadow-[0_18px_46px_rgba(36,31,20,0.09)]">
-      <DecoSectionHeader
-        tone="light"
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
         eyebrow="Customer Kiosk"
         title="Customer Check-in"
         description="Customers enter their phone number to check in or join the walk-in queue."
         icon={Phone}
+        iconTone="sky"
       />
 
       <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
-        <DecoField label="Phone Number">
+        <ClayField label="Phone Number">
           <input
             value={phoneInput}
             onChange={(event) => setPhoneInput(event.target.value)}
             placeholder="Enter phone number, e.g. 325-555-1234"
-            className="deco-focus min-h-12 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-black outline-none transition focus:border-[var(--deco-gold)] focus:bg-white"
+            className="clay-input clay-focus text-sm font-bold"
           />
-        </DecoField>
+        </ClayField>
 
-        <DecoButton
+        <ClayButton
           type="button"
-          variant="black"
+          variant="primary"
           onClick={onFindAppointment}
-          className="min-h-12 px-5 tracking-[0.16em]"
+          className="min-h-12 px-5"
         >
           Find Appointment
-        </DecoButton>
+        </ClayButton>
       </div>
 
       {searchMessage && (
-        <p className="mt-4 border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-4 py-3 text-sm font-semibold text-[#6e6658]">
+        <p className="clay-pressed mt-4 rounded-[24px] px-4 py-3 text-sm font-bold text-[var(--clay-muted)]">
           {searchMessage}
         </p>
       )}
 
       {matchedAppointments.length > 0 && (
-        <div className="mt-5 border border-emerald-200 bg-emerald-50/80 p-4">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">
+        <div className="mt-5 rounded-[32px] bg-emerald-100/50 p-4 shadow-[inset_8px_8px_18px_rgba(16,185,129,0.08),inset_-8px_-8px_18px_rgba(255,255,255,0.8)]">
+          <p className="text-sm font-black text-emerald-700">
             Appointments Found
           </p>
 
@@ -322,47 +320,47 @@ function CheckInKiosk({
                 return (
                   <div
                     key={appointment.id}
-                    className="border border-emerald-100 bg-white p-4 shadow-sm"
+                    className="clay-card rounded-[28px] bg-white/78 p-4"
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <h3 className="text-lg font-bold text-black">
+                        <h3 className="text-lg font-black text-[var(--clay-text)]">
                           {customer?.name}
                         </h3>
 
-                        <p className="mt-1 text-sm font-medium text-[#6e6658]">
+                        <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
                           {service?.name} with {technician?.name}
                         </p>
 
-                        <p className="mt-1 flex items-center gap-1 text-sm font-semibold text-[#6e6658]">
-                          <Clock className="h-4 w-4 text-[#b2922e]" />
+                        <p className="mt-1 flex items-center gap-1 text-sm font-bold text-[var(--clay-muted)]">
+                          <Clock className="h-4 w-4 text-[var(--clay-sky)]" />
                           {appointment.startTime} - {appointment.endTime}
                         </p>
                       </div>
 
-                      <DecoStatusBadge
+                      <ClayStatusBadge
                         tone={getStatusTone(appointment.status)}
-                        className="bg-white"
+                        className="bg-white/80"
                       >
                         {formatStatus(appointment.status)}
-                      </DecoStatusBadge>
+                      </ClayStatusBadge>
                     </div>
 
                     {appointment.checkedInAt && (
-                      <p className="mt-3 border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+                      <p className="mt-3 rounded-[22px] bg-emerald-100/80 px-3 py-2 text-sm font-extrabold text-emerald-700">
                         Checked in at {appointment.checkedInAt}
                       </p>
                     )}
 
-                    <DecoButton
+                    <ClayButton
                       type="button"
                       disabled={isCheckedIn}
                       onClick={() => onCustomerCheckIn(appointment.id)}
-                      variant={isCheckedIn ? "light" : "black"}
-                      className="mt-4 min-h-10 px-4 py-2 tracking-[0.14em]"
+                      variant={isCheckedIn ? "soft" : "primary"}
+                      className="mt-4 min-h-10 px-4 py-2"
                     >
                       {isCheckedIn ? "Already Checked In" : "Check In Customer"}
-                    </DecoButton>
+                    </ClayButton>
                   </div>
                 );
               }
@@ -372,24 +370,24 @@ function CheckInKiosk({
       )}
 
       {searchMessage === "No appointment found for this phone number today." && (
-        <div className="mt-5 border border-amber-200 bg-amber-50/90 p-4">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">
+        <div className="mt-5 rounded-[32px] bg-amber-100/60 p-4 shadow-[inset_8px_8px_18px_rgba(245,158,11,0.08),inset_-8px_-8px_18px_rgba(255,255,255,0.82)]">
+          <p className="text-sm font-black text-amber-700">
             Walk-in Option
           </p>
 
-          <p className="mt-1 text-sm font-medium text-[#6e6658]">
+          <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
             Add this customer to the walk-in queue. A technician can claim them
             when available.
           </p>
 
-          <DecoButton
+          <ClayButton
             type="button"
-            variant="solid"
+            variant="amber"
             onClick={onJoinWalkInQueue}
-            className="mt-4 min-h-10 px-4 py-2 tracking-[0.14em]"
+            className="mt-4 min-h-10 px-4 py-2"
           >
             Join Walk-in Queue
-          </DecoButton>
+          </ClayButton>
         </div>
       )}
     </section>
@@ -405,22 +403,22 @@ function WalkInQueue({
   onSubmitClaim,
 }) {
   return (
-    <section className="border border-[rgba(212,175,55,0.34)] bg-white/95 p-6 shadow-[0_18px_46px_rgba(36,31,20,0.09)]">
-      <DecoSectionHeader
-        tone="light"
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
         eyebrow="Front Desk"
         title="Walk-in Queue"
         description="Walk-ins wait here until an available tech claims the customer."
         icon={Users}
+        iconTone="amber"
         action={
-          <DecoStatusBadge tone="warning" className="bg-amber-50 text-amber-700">
+          <ClayStatusBadge tone="amber">
             {walkIns.length} waiting
-          </DecoStatusBadge>
+          </ClayStatusBadge>
         }
       />
 
       {walkIns.length === 0 ? (
-        <div className="border border-dashed border-[rgba(212,175,55,0.36)] bg-[#fffaf0] p-6 text-center text-sm font-semibold text-[#9b927f]">
+        <div className="clay-pressed rounded-[32px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
           No walk-ins waiting.
         </div>
       ) : (
@@ -428,41 +426,41 @@ function WalkInQueue({
           {walkIns.map((walkIn, index) => (
             <div
               key={walkIn.id}
-              className="border border-[rgba(212,175,55,0.24)] bg-[#fffaf0] p-4"
+              className="clay-card rounded-[32px] bg-white/70 p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="font-bold text-black">
+                  <p className="font-black text-[var(--clay-text)]">
                     {index + 1}. {walkIn.name}
                   </p>
 
-                  <p className="text-sm font-medium text-[#6e6658]">
+                  <p className="text-sm font-bold text-[var(--clay-muted)]">
                     Phone: {walkIn.phone}
                   </p>
 
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9b927f]">
+                  <p className="text-xs font-extrabold text-[var(--clay-muted)]">
                     Checked in at {walkIn.checkedInAt}
                   </p>
                 </div>
 
-                <DecoButton
+                <ClayButton
                   type="button"
-                  variant="black"
+                  variant="amber"
                   onClick={() => onOpenClaimForm(walkIn)}
-                  className="min-h-10 px-3 py-2 tracking-[0.14em]"
+                  className="min-h-10 px-3 py-2"
                 >
                   Claim
-                </DecoButton>
+                </ClayButton>
               </div>
 
               {claimForm.walkInId === walkIn.id && (
-                <div className="mt-4 border border-[rgba(212,175,55,0.3)] bg-white p-4">
-                  <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+                <div className="clay-pressed mt-4 rounded-[32px] p-4">
+                  <p className="mb-3 text-sm font-black text-[var(--clay-text)]">
                     Claim walk-in and add to calendar
                   </p>
 
                   <div className="grid gap-3 md:grid-cols-3">
-                    <DecoField label="Tech">
+                    <ClayField label="Tech">
                       <select
                         value={claimForm.technicianId}
                         onChange={(event) =>
@@ -471,7 +469,7 @@ function WalkInQueue({
                             technicianId: Number(event.target.value),
                           }))
                         }
-                        className="deco-focus min-h-11 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-3 py-2 text-sm font-semibold text-black"
+                        className="clay-input clay-focus min-h-11 text-sm font-bold"
                       >
                         <option value="">Select tech</option>
                         {technicians.map((tech) => (
@@ -480,9 +478,9 @@ function WalkInQueue({
                           </option>
                         ))}
                       </select>
-                    </DecoField>
+                    </ClayField>
 
-                    <DecoField label="Service">
+                    <ClayField label="Service">
                       <select
                         value={claimForm.serviceId}
                         onChange={(event) =>
@@ -491,7 +489,7 @@ function WalkInQueue({
                             serviceId: event.target.value,
                           }))
                         }
-                        className="deco-focus min-h-11 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-3 py-2 text-sm font-semibold text-black"
+                        className="clay-input clay-focus min-h-11 text-sm font-bold"
                       >
                         <option value="">Select service</option>
                         {services.slice(0, 12).map((service) => (
@@ -500,9 +498,9 @@ function WalkInQueue({
                           </option>
                         ))}
                       </select>
-                    </DecoField>
+                    </ClayField>
 
-                    <DecoField label="Start">
+                    <ClayField label="Start">
                       <select
                         value={claimForm.startTime}
                         onChange={(event) =>
@@ -511,7 +509,7 @@ function WalkInQueue({
                             startTime: event.target.value,
                           }))
                         }
-                        className="deco-focus min-h-11 w-full border border-[rgba(212,175,55,0.28)] bg-[#fffaf0] px-3 py-2 text-sm font-semibold text-black"
+                        className="clay-input clay-focus min-h-11 text-sm font-bold"
                       >
                         <option value="">Start time</option>
                         {timeSlots.map((time) => (
@@ -520,27 +518,27 @@ function WalkInQueue({
                           </option>
                         ))}
                       </select>
-                    </DecoField>
+                    </ClayField>
                   </div>
 
                   <div className="mt-4 flex gap-2">
-                    <DecoButton
+                    <ClayButton
                       type="button"
-                      variant="black"
+                      variant="primary"
                       onClick={onSubmitClaim}
-                      className="min-h-10 px-4 py-2 tracking-[0.14em]"
+                      className="min-h-10 px-4 py-2"
                     >
                       Add to Calendar
-                    </DecoButton>
+                    </ClayButton>
 
-                    <DecoButton
+                    <ClayButton
                       type="button"
-                      variant="light"
+                      variant="soft"
                       onClick={onCancelClaim}
-                      className="min-h-10 px-4 py-2 tracking-[0.14em]"
+                      className="min-h-10 px-4 py-2"
                     >
                       Cancel
-                    </DecoButton>
+                    </ClayButton>
                   </div>
                 </div>
               )}
@@ -570,17 +568,17 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-black/30"
+        className="fixed inset-0 z-30 bg-[#332F3A]/20 backdrop-blur-[2px]"
         onClick={onClose}
       />
 
-      <aside className="fixed right-0 top-0 z-40 h-screen w-full max-w-md overflow-y-auto border-l border-[rgba(212,175,55,0.45)] bg-[#fffaf0] shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[rgba(212,175,55,0.55)] bg-black p-6 text-[var(--deco-gold-bright)]">
+      <aside className="clay-glass fixed right-0 top-0 z-40 h-screen w-full max-w-md overflow-y-auto rounded-l-[40px] bg-white/78 shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between rounded-tl-[40px] border-b border-white/70 bg-white/74 p-6 backdrop-blur-xl">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-[var(--deco-gold)]">
+            <p className="text-sm font-extrabold text-[var(--clay-pink)]">
               Appointment
             </p>
-            <h2 className="font-display mt-1 text-xl uppercase tracking-[0.18em]">
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-[var(--clay-text)]">
               Details
             </h2>
           </div>
@@ -589,7 +587,7 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close appointment details"
-            className="deco-focus border border-[rgba(212,175,55,0.55)] bg-[rgba(212,175,55,0.08)] p-2 text-[var(--deco-gold-bright)] transition hover:border-[var(--deco-gold)] hover:bg-[rgba(212,175,55,0.18)]"
+            className="clay-focus clay-pressed rounded-full p-3 text-[var(--clay-muted)] transition hover:-translate-y-0.5 hover:text-[var(--clay-text)] active:scale-95"
           >
             <X className="h-4 w-4" />
           </button>
@@ -597,74 +595,79 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
 
         <div className="space-y-5 p-6">
           <div>
-            <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
-              <DecoIconFrame
+            <div className="flex items-center gap-3 text-sm font-extrabold text-[var(--clay-accent)]">
+              <ClayIconOrb
                 icon={UserRound}
+                tone="pink"
                 className="h-8 w-8 shadow-none"
                 iconClassName="h-3.5 w-3.5"
               />
               <span>Customer</span>
             </div>
 
-            <h3 className="mt-4 text-2xl font-bold text-black">
+            <h3 className="mt-4 text-2xl font-black text-[var(--clay-text)]">
               {displayName}
             </h3>
 
             {displayPhone && (
-              <p className="mt-1 flex items-center gap-2 text-sm font-medium text-[#6e6658]">
-                <Phone className="h-4 w-4 text-[#b2922e]" />
+              <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                <Phone className="h-4 w-4 text-[var(--clay-sky)]" />
                 {displayPhone}
               </p>
             )}
           </div>
 
-          <div className="border border-[rgba(212,175,55,0.28)] bg-white p-4 shadow-sm">
+          <div className="clay-card rounded-[28px] bg-white/72 p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+                <p className="text-sm font-extrabold text-[var(--clay-pink)]">
                   Service
                 </p>
-                <p className="mt-2 font-bold text-black">{service?.name}</p>
-                <p className="mt-1 text-sm font-medium text-[#6e6658]">
+                <p className="mt-2 font-black text-[var(--clay-text)]">
+                  {service?.name}
+                </p>
+                <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
                   ${service?.price} • {service?.duration} min
                 </p>
               </div>
 
-              <Scissors className="h-5 w-5 text-[#b2922e]" />
+              <ClayIconOrb icon={Scissors} tone="violet" className="h-10 w-10" />
             </div>
           </div>
 
-          <div className="border border-[rgba(212,175,55,0.28)] bg-white p-4 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+          <div className="clay-card rounded-[28px] bg-white/72 p-4">
+            <p className="text-sm font-extrabold text-[var(--clay-pink)]">
               Appointment
             </p>
 
-            <div className="mt-3 space-y-2 text-sm font-medium text-[#6e6658]">
+            <div className="mt-3 space-y-2 text-sm font-bold text-[var(--clay-muted)]">
               <p>
-                <span className="font-bold text-black">Time:</span>{" "}
+                <span className="font-black text-[var(--clay-text)]">Time:</span>{" "}
                 {appointment.startTime} - {appointment.endTime}
               </p>
 
               <p>
-                <span className="font-bold text-black">Technician:</span>{" "}
+                <span className="font-black text-[var(--clay-text)]">
+                  Technician:
+                </span>{" "}
                 {technician?.name}
               </p>
 
-              <DecoStatusBadge tone={statusTone} className="bg-white">
+              <ClayStatusBadge tone={statusTone}>
                 {formatStatus(appointment.status)}
-              </DecoStatusBadge>
+              </ClayStatusBadge>
             </div>
           </div>
 
           {appointment.checkedInAt && (
-            <div className="border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">
+            <div className="rounded-[24px] bg-emerald-100/80 p-4 text-sm font-extrabold text-emerald-700">
               Checked in at {appointment.checkedInAt}
             </div>
           )}
 
           {customer && (
             <div>
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+              <p className="mb-3 text-sm font-black text-[var(--clay-text)]">
                 Customer Preferences
               </p>
 
@@ -685,11 +688,11 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
 
           {appointment.notes && (
             <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14]">
+              <p className="mb-2 text-sm font-black text-[var(--clay-text)]">
                 Notes
               </p>
 
-              <p className="border border-[rgba(212,175,55,0.22)] bg-white p-4 text-sm font-medium text-[#6e6658]">
+              <p className="clay-pressed rounded-[24px] p-4 text-sm font-bold text-[var(--clay-muted)]">
                 {appointment.notes}
               </p>
             </div>
@@ -706,9 +709,9 @@ function PreferenceRow({ label, value }) {
   }
 
   return (
-    <div className="flex items-center justify-between border border-[rgba(212,175,55,0.18)] bg-white p-3">
-      <span className="text-sm font-medium text-[#6e6658]">{label}</span>
-      <span className="text-sm font-bold text-black">{value}</span>
+    <div className="clay-pressed flex items-center justify-between rounded-[22px] p-3">
+      <span className="text-sm font-bold text-[var(--clay-muted)]">{label}</span>
+      <span className="text-sm font-black text-[var(--clay-text)]">{value}</span>
     </div>
   );
 }
@@ -985,123 +988,123 @@ function App() {
   }, 0);
 
   return (
-    <div className="deco-dashboard-bg min-h-screen text-[#241f14]">
-      <header className="sticky top-0 z-20 border-b border-[rgba(212,175,55,0.32)] bg-[#fffaf0]/92 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="clay-app relative min-h-screen overflow-hidden text-[var(--clay-text)]">
+      <span className="clay-blob left-[-6rem] top-20 h-72 w-72 bg-pink-300/35" />
+      <span className="clay-blob right-[-5rem] top-10 h-80 w-80 bg-sky-300/35" />
+      <span className="clay-blob bottom-[-7rem] left-1/3 h-96 w-96 bg-violet-300/30" />
+
+      <header className="sticky top-0 z-20 px-4 pt-4">
+        <div className="clay-glass mx-auto flex max-w-7xl flex-col gap-4 rounded-[40px] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-4">
-            <DecoIconFrame
-              icon={Scissors}
-              className="h-12 w-12 border-[var(--deco-gold)] bg-black text-[var(--deco-gold-bright)]"
-            />
+            <ClayIconOrb icon={Scissors} tone="pink" className="h-14 w-14" />
 
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.24em] text-[var(--deco-gold)]">
+              <p className="text-sm font-extrabold text-[var(--clay-muted)]">
                 Today&apos;s Salon Flow
               </p>
 
-              <h1 className="font-display mt-1 text-2xl uppercase tracking-[0.16em] text-black sm:text-3xl">
+              <h1 className="mt-0.5 text-3xl font-black tracking-tight text-[var(--clay-text)] sm:text-4xl">
                 GlamLab
               </h1>
             </div>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <DecoButton
+            <ClayButton
               type="button"
-              variant="light"
+              variant="soft"
               onClick={handleResetDemoData}
-              className="min-h-11 px-4 tracking-[0.16em]"
+              className="min-h-11 px-4"
             >
               Reset Demo
-            </DecoButton>
+            </ClayButton>
 
-            <DecoButton
+            <ClayButton
               type="button"
-              variant="black"
+              variant="primary"
               onClick={() => setIsAppointmentModalOpen(true)}
-              className="min-h-11 px-4 tracking-[0.16em]"
+              className="min-h-11 px-4"
             >
               <Plus className="h-4 w-4" />
               New Appointment
-            </DecoButton>
+            </ClayButton>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-6">
+      <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-6 py-6">
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <StatCard
             label="Today’s Appointments"
             value={appointmentList.length}
             icon={CalendarDays}
-            accent="bg-blue-50 text-blue-700"
+            accent="sky"
           />
 
           <StatCard
             label="Expected Revenue"
             value={`$${expectedRevenue}`}
             icon={DollarSign}
-            accent="bg-emerald-50 text-emerald-700"
+            accent="emerald"
           />
 
           <StatCard
             label="Checked In"
             value={checkedInCount}
             icon={CheckCircle2}
-            accent="bg-emerald-50 text-emerald-700"
+            accent="emerald"
           />
 
           <StatCard
             label="In Service"
             value={inServiceCount}
             icon={Scissors}
-            accent="bg-violet-50 text-violet-700"
+            accent="violet"
           />
 
           <StatCard
             label="Walk-ins Waiting"
             value={walkIns.length}
             icon={Users}
-            accent="bg-amber-50 text-amber-700"
+            accent="amber"
           />
         </section>
 
         <WorkspaceTabs activeTab={activeTab} onTabChange={setActiveTab} />
 
         {activeTab === "schedule" && (
-          <section className="border border-[rgba(212,175,55,0.34)] bg-white/95 p-6 shadow-[0_18px_46px_rgba(36,31,20,0.09)]">
-            <DecoSectionHeader
-              tone="light"
+          <section className="clay-card rounded-[40px] p-6">
+            <ClaySectionHeader
               eyebrow="Schedule"
               title="Appointment Board"
               description="Track appointments, walk-ins, technicians, and live service status in one readable day view."
               icon={ClipboardList}
+              iconTone="violet"
               action={
-                <DecoStatusBadge
-                  tone="success"
-                  className="bg-emerald-50 text-emerald-700"
+                <ClayStatusBadge
+                  tone="emerald"
                 >
                   Live Day View
-                </DecoStatusBadge>
+                </ClayStatusBadge>
               }
             />
 
-            <div className="overflow-x-auto border border-[rgba(212,175,55,0.28)] bg-[#fbf7ec]/80 p-3">
+            <div className="clay-pressed overflow-x-auto rounded-[32px] p-3">
               <div className="grid min-w-[980px] grid-cols-[82px_repeat(4,1fr)] gap-2">
-                <div className="border border-[rgba(212,175,55,0.24)] bg-white p-3 text-center text-xs font-bold uppercase tracking-[0.2em] text-[#8a6e14] shadow-sm">
+                <div className="clay-card rounded-[24px] bg-white/78 p-3 text-center text-xs font-black text-[var(--clay-muted)]">
                   Time
                 </div>
 
                 {technicians.map((tech) => (
                   <div
                     key={tech.id}
-                    className="border border-[rgba(212,175,55,0.54)] bg-black p-3 text-[var(--deco-gold-bright)] shadow-sm"
+                    className="rounded-[24px] bg-gradient-to-br from-white/90 to-violet-50/85 p-3 shadow-[10px_10px_24px_rgba(160,150,180,0.18),-8px_-8px_18px_rgba(255,255,255,0.8)]"
                   >
-                    <p className="font-display text-sm uppercase tracking-[0.12em] leading-tight">
+                    <p className="text-sm font-black leading-tight text-[var(--clay-text)]">
                       {tech.name}
                     </p>
 
-                    <p className="mt-1 text-xs font-semibold text-[#d8cfae]">
+                    <p className="mt-1 text-xs font-bold text-[var(--clay-muted)]">
                       {tech.skills.slice(0, 2).join(" • ")}
                     </p>
                   </div>
@@ -1109,7 +1112,7 @@ function App() {
 
                 {timeSlots.map((time) => (
                   <div key={time} className="contents">
-                    <div className="flex items-center justify-center border border-[rgba(212,175,55,0.22)] bg-white p-3 text-xs font-bold text-[#7c7468] shadow-sm">
+                    <div className="clay-card flex items-center justify-center rounded-[24px] bg-white/78 p-3 text-xs font-black text-[var(--clay-muted)]">
                       {time}
                     </div>
 
@@ -1123,7 +1126,7 @@ function App() {
                       return (
                         <div
                           key={`${tech.id}-${time}`}
-                          className="min-h-[145px] border border-[rgba(212,175,55,0.18)] bg-white/85 p-2"
+                          className="min-h-[145px] rounded-[28px] bg-white/48 p-2 shadow-[inset_7px_7px_16px_rgba(185,177,203,0.26),inset_-7px_-7px_16px_rgba(255,255,255,0.8)]"
                         >
                           {appointment ? (
                             <AppointmentCard
@@ -1133,7 +1136,7 @@ function App() {
                               }
                             />
                           ) : (
-                            <div className="flex h-full items-center justify-center border border-dashed border-[rgba(212,175,55,0.34)] bg-[#fffaf0] text-xs font-bold uppercase tracking-[0.18em] text-[#b0a48e]">
+                            <div className="flex h-full items-center justify-center rounded-[24px] text-xs font-extrabold text-[#635F69]/60">
                               Open
                             </div>
                           )}

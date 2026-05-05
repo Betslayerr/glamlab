@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { CalendarPlus, X } from "lucide-react";
+import { ClayButton, ClayField, ClayIconOrb } from "./ui/Clay";
 import { customers } from "../data/customers";
 import { services } from "../data/services";
 import { technicians } from "../data/technicians";
@@ -95,47 +97,49 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, exi
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
-      <div className="w-full max-w-3xl rounded-3xl bg-white p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#332F3A]/24 px-4 py-6 backdrop-blur-sm">
+      <div className="clay-glass max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[40px] p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-pink-600">
-              GlamLab Booking
-            </p>
+          <div className="flex items-start gap-4">
+            <ClayIconOrb icon={CalendarPlus} tone="pink" />
 
-            <h2 className="mt-1 text-2xl font-bold text-slate-900">
-              New Appointment
-            </h2>
+            <div>
+              <p className="text-sm font-extrabold text-[var(--clay-pink)]">
+                GlamLab Booking
+              </p>
 
-            <p className="mt-1 text-sm text-slate-500">
-              Create a new appointment and place it directly on the salon board.
-            </p>
+              <h2 className="mt-1 text-3xl font-black tracking-tight text-[var(--clay-text)]">
+                New Appointment
+              </h2>
+
+              <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+                Create a new appointment and place it directly on the salon board.
+              </p>
+            </div>
           </div>
 
           <button
+            type="button"
             onClick={handleClose}
-            className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-600 hover:bg-slate-200"
+            aria-label="Close new appointment modal"
+            className="clay-focus clay-pressed rounded-full p-3 text-[var(--clay-muted)] transition hover:-translate-y-0.5 hover:text-[var(--clay-text)] active:scale-95"
           >
-            Close
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {errorMessage && (
-          <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-4">
-            <p className="text-sm font-semibold text-red-700">{errorMessage}</p>
+          <div className="mb-5 rounded-[28px] bg-rose-100/80 p-4 shadow-[inset_8px_8px_18px_rgba(225,29,72,0.08),inset_-8px_-8px_18px_rgba(255,255,255,0.82)]">
+            <p className="text-sm font-extrabold text-rose-700">{errorMessage}</p>
           </div>
         )}
 
         <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Customer
-            </label>
-
+          <ClayField label="Customer">
             <select
               value={customerId}
               onChange={(event) => setCustomerId(event.target.value)}
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
+              className="clay-input clay-focus text-sm font-bold"
             >
               <option value="">Select customer</option>
               {customers.map((customer) => (
@@ -144,17 +148,13 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, exi
                 </option>
               ))}
             </select>
-          </div>
+          </ClayField>
 
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Service
-            </label>
-
+          <ClayField label="Service">
             <select
               value={serviceId}
               onChange={(event) => setServiceId(event.target.value)}
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
+              className="clay-input clay-focus text-sm font-bold"
             >
               <option value="">Select service</option>
               {services.map((service) => (
@@ -163,17 +163,13 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, exi
                 </option>
               ))}
             </select>
-          </div>
+          </ClayField>
 
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Technician
-            </label>
-
+          <ClayField label="Technician">
             <select
               value={technicianId}
               onChange={(event) => setTechnicianId(event.target.value)}
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
+              className="clay-input clay-focus text-sm font-bold"
             >
               <option value="">Select technician</option>
               {technicians.map((technician) => (
@@ -182,17 +178,13 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, exi
                 </option>
               ))}
             </select>
-          </div>
+          </ClayField>
 
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Start Time
-            </label>
-
+          <ClayField label="Start Time">
             <select
               value={startTime}
               onChange={(event) => setStartTime(event.target.value)}
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
+              className="clay-input clay-focus text-sm font-bold"
             >
               <option value="">Select start time</option>
               {timeSlots.map((time) => (
@@ -201,68 +193,60 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, exi
                 </option>
               ))}
             </select>
-          </div>
+          </ClayField>
 
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Status
-            </label>
-
+          <ClayField label="Status">
             <select
               value={status}
               onChange={(event) => setStatus(event.target.value)}
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
+              className="clay-input clay-focus text-sm font-bold"
             >
               <option value="booked">Booked</option>
               <option value="confirmed">Confirmed</option>
               <option value="checked_in">Checked In</option>
             </select>
-          </div>
+          </ClayField>
 
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Notes
-            </label>
-
+          <ClayField label="Notes">
             <input
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               placeholder="Preference, color, shape, special request..."
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-slate-900"
+              className="clay-input clay-focus text-sm font-bold"
             />
-          </div>
+          </ClayField>
         </div>
 
-        <div className="mt-5 rounded-2xl bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-900">
+        <div className="clay-pressed mt-5 rounded-[32px] p-4">
+          <p className="text-sm font-black text-[var(--clay-text)]">
             Appointment Preview
           </p>
 
-          <div className="mt-3 grid gap-3 text-sm text-slate-600 md:grid-cols-2">
+          <div className="mt-3 grid gap-3 text-sm font-bold text-[var(--clay-muted)] md:grid-cols-2">
             <p>
               Customer:{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-black text-[var(--clay-text)]">
                 {selectedCustomer?.name || "Not selected"}
               </span>
             </p>
 
             <p>
               Service:{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-black text-[var(--clay-text)]">
                 {selectedService?.name || "Not selected"}
               </span>
             </p>
 
             <p>
               Technician:{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-black text-[var(--clay-text)]">
                 {selectedTechnician?.name || "Not selected"}
               </span>
             </p>
 
             <p>
               Time:{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-black text-[var(--clay-text)]">
                 {startTime && endTime
                   ? `${startTime} - ${endTime}`
                   : "Not selected"}
@@ -271,7 +255,7 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, exi
 
             <p>
               Price:{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-black text-[var(--clay-text)]">
                 {selectedService
                   ? selectedService.priceLabel || `$${selectedService.price}`
                   : "Not selected"}
@@ -280,7 +264,7 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, exi
 
             <p>
               Duration:{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-black text-[var(--clay-text)]">
                 {selectedService
                   ? `${selectedService.duration} min`
                   : "Not selected"}
@@ -290,19 +274,23 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, exi
         </div>
 
         <div className="mt-6 flex items-center justify-end gap-3">
-          <button
+          <ClayButton
+            type="button"
+            variant="soft"
             onClick={handleClose}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+            className="px-4 py-2"
           >
             Cancel
-          </button>
+          </ClayButton>
 
-          <button
+          <ClayButton
+            type="button"
+            variant="primary"
             onClick={handleSave}
-            className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+            className="px-5 py-2"
           >
             Save Appointment
-          </button>
+          </ClayButton>
         </div>
       </div>
     </div>
