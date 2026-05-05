@@ -230,6 +230,7 @@ function App() {
   const [searchMessage, setSearchMessage] = useState("");
   const [walkIns, setWalkIns] = useState([]);
   const [ticketLineItems, setTicketLineItems] = useState([]);
+  const [ticketStatus, setTicketStatus] = useState("draft");
 
   function getCurrentTime() {
     return new Date().toLocaleTimeString([], {
@@ -326,6 +327,15 @@ function App() {
     setMatchedAppointment(null);
     setSearchMessage("Walk-in customer added to queue. Front desk can assign a technician later.");
     setPhoneInput("");
+  }
+
+  function handleSubmitTicket() {
+    if (ticketLineItems.length === 0) {
+    alert("Please add at least one service before submitting the ticket.");
+    return;
+  }
+
+  setTicketStatus("ready_for_checkout");
   }
 
   const checkedInCount = appointmentList.filter(
@@ -458,6 +468,8 @@ function App() {
         <ServiceTicketBuilder
           lineItems={ticketLineItems}
           setLineItems={setTicketLineItems}
+          ticketStatus={ticketStatus}
+          onSubmitTicket={handleSubmitTicket}
         />
         <MoneyPreview lineItems={ticketLineItems} />
       </main>
