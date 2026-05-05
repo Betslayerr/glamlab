@@ -745,6 +745,7 @@ function App() {
         onClose={() => setIsAppointmentModalOpen(false)}
         onCreateAppointment={handleCreateAppointment}
         timeSlots={timeSlots}
+        existingAppointments={appointmentList}
       />
     </div>
   );

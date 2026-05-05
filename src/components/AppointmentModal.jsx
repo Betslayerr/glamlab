@@ -17,13 +17,14 @@ function addMinutesToTime(time, minutesToAdd) {
   });
 }
 
-function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots }) {
+function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots, existingAppointments }) {
   const [customerId, setCustomerId] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [technicianId, setTechnicianId] = useState("");
   const [startTime, setStartTime] = useState("");
   const [status, setStatus] = useState("booked");
   const [notes, setNotes] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
   if (!isOpen) {
     return null;
@@ -51,11 +52,23 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots }) {
     setStartTime("");
     setStatus("booked");
     setNotes("");
+    setErrorMessage("");
   }
 
   function handleSave() {
     if (!customerId || !serviceId || !technicianId || !startTime) {
-      alert("Please select customer, service, technician, and start time.");
+      setErrorMessage("Please select customer, service, technician, and start time.");
+      return;
+    }
+
+    const hasConflict = existingAppointments.some(
+      (appointment) =>
+        appointment.technicianId === Number(technicianId) &&
+        appointment.startTime === startTime
+    );
+
+    if (hasConflict) {
+      setErrorMessage("Conflict detected: this technician already has an appointment at this time.");
       return;
     }
 
@@ -106,6 +119,12 @@ function AppointmentModal({ isOpen, onClose, onCreateAppointment, timeSlots }) {
             Close
           </button>
         </div>
+
+        {errorMessage && (
+          <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-4">
+            <p className="text-sm font-semibold text-red-700">{errorMessage}</p>
+          </div>
+        )}
 
         <div className="grid gap-4 md:grid-cols-2">
           <div>
