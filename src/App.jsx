@@ -50,6 +50,7 @@ const workspaceTabs = [
   { id: "money", label: "Money", icon: WalletCards },
   { id: "reports", label: "Reports", icon: ClipboardList },
   { id: "my-schedule", label: "My Schedule", icon: CalendarDays },
+  { id: "current-customer", label: "Current Customer", icon: UserRound },
   { id: "my-tickets", label: "My Tickets", icon: ReceiptText },
   { id: "my-payout", label: "My Payout", icon: WalletCards },
 ];
@@ -71,15 +72,25 @@ const workspaceTabsByRole = {
     "reports",
   ],
   front_desk: ["schedule", "check-in", "service-ticket", "checkout"],
-  technician: ["my-schedule", "my-tickets", "my-payout"],
+  technician: ["my-schedule", "current-customer", "my-tickets", "my-payout"],
   kiosk: [],
+};
+
+const workspaceTabLabelOverridesByRole = {
+  front_desk: {
+    "service-ticket": "Tickets",
+  },
 };
 
 function getTabsForRole(role) {
   const tabIds = workspaceTabsByRole[role] || workspaceTabsByRole.owner;
+  const labelOverrides = workspaceTabLabelOverridesByRole[role] || {};
 
   return tabIds
     .map((tabId) => workspaceTabs.find((tab) => tab.id === tabId))
+    .map((tab) =>
+      tab ? { ...tab, label: labelOverrides[tab.id] || tab.label } : tab
+    )
     .filter(Boolean);
 }
 
@@ -199,6 +210,42 @@ function getDefaultCheckoutForm(appointment) {
   };
 }
 
+function getAppointmentSortValue(appointment) {
+  return Number(appointment.startTime?.replace(":", "")) || 0;
+}
+
+function getCurrentTechnicianAppointment(appointments) {
+  const statusPriority = [
+    "in_service",
+    "checked_in",
+    "completed",
+    "confirmed",
+    "booked",
+  ];
+
+  for (const status of statusPriority) {
+    const match = appointments
+      .filter((appointment) => appointment.status === status)
+      .sort((first, second) => {
+        if (status === "confirmed" || status === "booked") {
+          return (
+            getAppointmentSortValue(first) - getAppointmentSortValue(second)
+          );
+        }
+
+        return (
+          getAppointmentSortValue(second) - getAppointmentSortValue(first)
+        );
+      })[0];
+
+    if (match) {
+      return match;
+    }
+  }
+
+  return null;
+}
+
 function StatCard({ label, value, icon: Icon, accent }) {
   return (
     <div className="clay-card group rounded-[32px] p-5 transition duration-200 hover:-translate-y-1">
@@ -277,6 +324,75 @@ function WorkspaceTabs({ tabs, activeTab, onTabChange }) {
             </ClayButton>
           );
         })}
+      </div>
+    </section>
+  );
+}
+
+function FrontDeskWorkflowBanner({ walkInCount, readyCheckoutCount }) {
+  return (
+    <section className="clay-card overflow-hidden rounded-[36px] bg-white/72 p-5">
+      <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="flex items-start gap-4">
+          <ClayIconOrb icon={ClipboardList} tone="sky" className="h-12 w-12" />
+
+          <div>
+            <p className="text-sm font-extrabold text-[var(--clay-accent)]">
+              Front Desk POS
+            </p>
+            <h2 className="mt-1 text-2xl font-black text-[var(--clay-text)]">
+              Front Desk Flow: Schedule → Check In → Ticket → Checkout
+            </h2>
+            <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+              Daily operations only: appointments, arrivals, tickets, and
+              customer payment.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="clay-pressed rounded-[28px] px-5 py-4">
+            <p className="text-xs font-extrabold text-[var(--clay-muted)]">
+              Walk-in Queue
+            </p>
+            <p className="mt-1 text-2xl font-black text-[var(--clay-text)]">
+              {walkInCount}
+            </p>
+          </div>
+
+          <div className="clay-pressed rounded-[28px] px-5 py-4">
+            <p className="text-xs font-extrabold text-[var(--clay-muted)]">
+              Ready Checkout
+            </p>
+            <p className="mt-1 text-2xl font-black text-[var(--clay-text)]">
+              {readyCheckoutCount}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FrontDeskQueueBanner({ count }) {
+  return (
+    <section className="clay-card rounded-[32px] bg-amber-50/70 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <ClayIconOrb icon={Users} tone="amber" className="h-10 w-10" />
+          <div>
+            <p className="text-sm font-black text-[var(--clay-text)]">
+              Walk-in queue count
+            </p>
+            <p className="text-sm font-bold text-[var(--clay-muted)]">
+              Keep this visible while checking in guests.
+            </p>
+          </div>
+        </div>
+
+        <ClayStatusBadge tone="amber" className="text-sm">
+          {count} waiting
+        </ClayStatusBadge>
       </div>
     </section>
   );
@@ -668,6 +784,105 @@ function WalkInQueue({
   );
 }
 
+function FrontDeskTicketsPanel({
+  appointments,
+  lineItems,
+  setLineItems,
+  ticketStatus,
+  onSubmitTicket,
+  onSelectAppointment,
+}) {
+  return (
+    <div className="space-y-6">
+      <section className="clay-card rounded-[40px] p-6">
+        <ClaySectionHeader
+          eyebrow="Front Desk"
+          title="Tickets"
+          description="Build or review service tickets for customers who are in service, completed, or ready for checkout."
+          icon={ReceiptText}
+          iconTone="pink"
+          action={
+            <ClayStatusBadge tone="pink">
+              {appointments.length} ticket-ready
+            </ClayStatusBadge>
+          }
+        />
+
+        {appointments.length === 0 ? (
+          <div className="clay-pressed rounded-[32px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+            In-service and completed appointments will appear here.
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-3">
+            {appointments.map((appointment) => {
+              const customer = appointment.customerId
+                ? getCustomer(appointment.customerId)
+                : null;
+              const service = getService(appointment.serviceId);
+              const technician = getTechnician(appointment.technicianId);
+              const displayName =
+                customer?.name ||
+                appointment.walkInName ||
+                "Walk-in Customer";
+              const displayPhone = customer?.phone || appointment.walkInPhone;
+
+              return (
+                <article
+                  key={appointment.id}
+                  className="clay-card rounded-[32px] bg-white/72 p-5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-black text-[var(--clay-text)]">
+                        {displayName}
+                      </h3>
+
+                      {displayPhone && (
+                        <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                          <Phone className="h-4 w-4 text-[var(--clay-sky)]" />
+                          {displayPhone}
+                        </p>
+                      )}
+                    </div>
+
+                    <ClayStatusBadge tone={getStatusTone(appointment.status)}>
+                      {formatStatus(appointment.status)}
+                    </ClayStatusBadge>
+                  </div>
+
+                  <p className="mt-4 text-sm font-black text-[var(--clay-text)]">
+                    {service?.name}
+                  </p>
+                  <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+                    {technician?.name} • {appointment.startTime} -{" "}
+                    {appointment.endTime}
+                  </p>
+
+                  <ClayButton
+                    type="button"
+                    variant="soft"
+                    onClick={() => onSelectAppointment(appointment.id)}
+                    className="mt-4 min-h-10 px-4"
+                  >
+                    Open Details
+                  </ClayButton>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <ServiceTicketBuilder
+        lineItems={lineItems}
+        setLineItems={setLineItems}
+        ticketStatus={ticketStatus}
+        onSubmitTicket={onSubmitTicket}
+      />
+    </div>
+  );
+}
+
 function CheckoutSummaryItem({ label, value, tone = "violet" }) {
   const tones = {
     violet: "bg-violet-100/70 text-violet-700",
@@ -694,6 +909,7 @@ function CheckoutPanel({
   checkoutForm,
   setCheckoutForm,
   checkoutRecords,
+  showOwnerFinancials = true,
   onOpenCheckout,
   onClearCheckout,
   onMarkPaid,
@@ -746,7 +962,7 @@ function CheckoutPanel({
 
           {readyAppointments.length === 0 ? (
             <div className="clay-pressed rounded-[32px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
-              No appointments are ready for checkout.
+              Ready checkout appointments will appear here.
             </div>
           ) : (
             <div className="space-y-3">
@@ -990,7 +1206,7 @@ function CheckoutPanel({
 
               <div className="clay-card rounded-[32px] bg-white/72 p-5">
                 <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
-                  Split Summary
+                  {showOwnerFinancials ? "Split Summary" : "Checkout Summary"}
                 </p>
 
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1004,33 +1220,50 @@ function CheckoutPanel({
                     value={formatMoney(checkoutTotals.discount)}
                     tone="pink"
                   />
+                  {!showOwnerFinancials && (
+                    <CheckoutSummaryItem
+                      label="Service Payment Collected"
+                      value={formatMoney(checkoutTotals.servicePaidTotal)}
+                      tone="sky"
+                    />
+                  )}
+                  {showOwnerFinancials && (
+                    <>
+                      <CheckoutSummaryItem
+                        label="Net Owner Share"
+                        value={formatMoney(checkoutTotals.netOwnerShare)}
+                        tone="violet"
+                      />
+                      <CheckoutSummaryItem
+                        label="Technician Commission"
+                        value={formatMoney(
+                          checkoutTotals.technicianCommission
+                        )}
+                        tone="emerald"
+                      />
+                    </>
+                  )}
                   <CheckoutSummaryItem
-                    label="Net Owner Share"
-                    value={formatMoney(checkoutTotals.netOwnerShare)}
-                    tone="violet"
-                  />
-                  <CheckoutSummaryItem
-                    label="Technician Commission"
-                    value={formatMoney(checkoutTotals.technicianCommission)}
-                    tone="emerald"
-                  />
-                  <CheckoutSummaryItem
-                    label="Cash Tip Kept"
+                    label={showOwnerFinancials ? "Cash Tip Kept" : "Cash Tip"}
                     value={formatMoney(checkoutTotals.cashTipKept)}
                     tone="amber"
                   />
                   <CheckoutSummaryItem
-                    label="Card Tip Payable"
+                    label={
+                      showOwnerFinancials ? "Card Tip Payable" : "Card Tip"
+                    }
                     value={formatMoney(checkoutTotals.cardTipPayable)}
                     tone="sky"
                   />
-                  <CheckoutSummaryItem
-                    label="Total Technician Check Payable"
-                    value={formatMoney(
-                      checkoutTotals.totalTechnicianCheckPayable
-                    )}
-                    tone="emerald"
-                  />
+                  {showOwnerFinancials && (
+                    <CheckoutSummaryItem
+                      label="Total Technician Check Payable"
+                      value={formatMoney(
+                        checkoutTotals.totalTechnicianCheckPayable
+                      )}
+                      tone="emerald"
+                    />
+                  )}
                 </div>
 
                 <ClayButton
@@ -1057,41 +1290,49 @@ function CheckoutPanel({
 }
 
 function TechnicianSelector({ selectedTechnicianId, onTechnicianChange }) {
+  const selectedTechnician = getTechnician(Number(selectedTechnicianId));
+
   return (
     <section className="clay-card rounded-[32px] p-5">
-      <div className="grid gap-4 md:grid-cols-[1fr_20rem] md:items-end">
+      <div className="grid gap-5 xl:grid-cols-[1fr_2fr] xl:items-center">
         <div>
           <p className="text-sm font-extrabold text-[var(--clay-accent)]">
-            Technician Mode
+            Viewing staff app as
           </p>
-          <h2 className="mt-1 text-2xl font-black text-[var(--clay-text)]">
-            Personal workspace
+          <h2 className="mt-1 text-3xl font-black text-[var(--clay-text)]">
+            {selectedTechnician?.name || "Technician"}
           </h2>
           <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
-            Select a technician to view only their schedule, ticket entries, and
-            payout.
+            Personal schedule, current customer, ticket items, and payout only.
           </p>
         </div>
 
-        <ClayField label="Technician">
-          <select
-            value={selectedTechnicianId}
-            onChange={(event) => onTechnicianChange(Number(event.target.value))}
-            className="clay-input clay-focus text-sm font-bold"
-          >
-            {technicians.map((technician) => (
-              <option key={technician.id} value={technician.id}>
+        <div className="clay-pressed grid gap-2 rounded-[32px] p-2 sm:grid-cols-4">
+          {technicians.map((technician) => {
+            const isSelected = Number(selectedTechnicianId) === technician.id;
+
+            return (
+              <button
+                key={technician.id}
+                type="button"
+                onClick={() => onTechnicianChange(technician.id)}
+                className={`clay-focus rounded-[26px] px-4 py-3 text-sm font-black transition hover:-translate-y-0.5 active:scale-95 ${
+                  isSelected
+                    ? "bg-gradient-to-br from-[#8B5CF6] to-[#7C3AED] text-white shadow-[10px_10px_22px_rgba(124,58,237,0.24)]"
+                    : "bg-white/55 text-[var(--clay-muted)] hover:bg-white/80 hover:text-[var(--clay-text)]"
+                }`}
+              >
                 {technician.name}
-              </option>
-            ))}
-          </select>
-        </ClayField>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
 }
 
-function TechnicianSchedule({ appointments, technician }) {
+function TechnicianSchedule({ appointments, technician, onSelectAppointment }) {
   return (
     <section className="clay-card rounded-[40px] p-6">
       <ClaySectionHeader
@@ -1115,17 +1356,26 @@ function TechnicianSchedule({ appointments, technician }) {
             const service = getService(appointment.serviceId);
             const displayName =
               customer?.name || appointment.walkInName || "Walk-in Customer";
+            const displayPhone = customer?.phone || appointment.walkInPhone;
 
             return (
-              <article
+              <button
+                type="button"
                 key={appointment.id}
-                className="clay-card rounded-[32px] bg-white/72 p-5"
+                onClick={() => onSelectAppointment(appointment.id)}
+                className="clay-card clay-focus rounded-[32px] bg-white/72 p-5 text-left transition hover:-translate-y-1 active:scale-95"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-lg font-black text-[var(--clay-text)]">
                       {displayName}
                     </h3>
+                    {displayPhone && (
+                      <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                        <Phone className="h-4 w-4 text-[var(--clay-sky)]" />
+                        {displayPhone}
+                      </p>
+                    )}
                     <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
                       {service?.name}
                     </p>
@@ -1139,11 +1389,132 @@ function TechnicianSchedule({ appointments, technician }) {
                     {formatStatus(appointment.status)}
                   </ClayStatusBadge>
                 </div>
-              </article>
+
+                {appointment.notes && (
+                  <p className="mt-4 rounded-[24px] bg-white/60 px-4 py-3 text-sm font-bold text-[var(--clay-muted)] shadow-[inset_5px_5px_12px_rgba(185,177,203,0.18),inset_-5px_-5px_12px_rgba(255,255,255,0.75)]">
+                    {appointment.notes}
+                  </p>
+                )}
+              </button>
             );
           })}
         </div>
       )}
+    </section>
+  );
+}
+
+function CurrentCustomerPanel({ appointment, technician, onUpdateStatus }) {
+  if (!appointment) {
+    return (
+      <section className="clay-card rounded-[40px] p-6">
+        <ClaySectionHeader
+          eyebrow="Technician"
+          title="Current Customer"
+          description={`No active customer for ${technician?.name || "this technician"} right now.`}
+          icon={UserRound}
+          iconTone="emerald"
+        />
+
+        <div className="clay-pressed rounded-[32px] p-8 text-center">
+          <p className="text-lg font-black text-[var(--clay-text)]">
+            No current customer
+          </p>
+          <p className="mt-2 text-sm font-bold text-[var(--clay-muted)]">
+            Checked-in and in-service appointments will appear here first.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const customer = appointment.customerId
+    ? getCustomer(appointment.customerId)
+    : null;
+  const service = getService(appointment.serviceId);
+  const displayName =
+    customer?.name || appointment.walkInName || "Walk-in Customer";
+  const displayPhone = customer?.phone || appointment.walkInPhone;
+  const quickActionMap = {
+    checked_in: {
+      label: "Start Service",
+      nextStatus: "in_service",
+      variant: "primary",
+    },
+    in_service: {
+      label: "Complete Service",
+      nextStatus: "completed",
+      variant: "sky",
+    },
+    completed: {
+      label: "Ready for Checkout",
+      nextStatus: "ready_for_checkout",
+      variant: "amber",
+    },
+  };
+  const action = quickActionMap[appointment.status];
+
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="Technician"
+        title="Current Customer"
+        description={`Focused customer card for ${technician?.name || "this technician"}.`}
+        icon={UserRound}
+        iconTone="emerald"
+        action={
+          <ClayStatusBadge tone={getStatusTone(appointment.status)}>
+            {formatStatus(appointment.status)}
+          </ClayStatusBadge>
+        }
+      />
+
+      <div className="rounded-[40px] bg-gradient-to-br from-white/85 to-emerald-50/80 p-6 shadow-[16px_16px_32px_rgba(160,150,180,0.18),-10px_-10px_24px_rgba(255,255,255,0.85)]">
+        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div>
+            <h3 className="text-3xl font-black text-[var(--clay-text)]">
+              {displayName}
+            </h3>
+
+            {displayPhone && (
+              <p className="mt-2 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                <Phone className="h-4 w-4 text-[var(--clay-sky)]" />
+                {displayPhone}
+              </p>
+            )}
+
+            <p className="mt-4 text-lg font-black text-[var(--clay-text)]">
+              {service?.name}
+            </p>
+
+            <p className="mt-2 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+              <Clock className="h-4 w-4 text-[var(--clay-accent)]" />
+              {appointment.startTime} - {appointment.endTime}
+            </p>
+
+            {appointment.notes && (
+              <p className="mt-4 rounded-[24px] bg-white/65 px-4 py-3 text-sm font-bold text-[var(--clay-muted)]">
+                {appointment.notes}
+              </p>
+            )}
+          </div>
+
+          {action ? (
+            <ClayButton
+              type="button"
+              variant={action.variant}
+              onClick={() => onUpdateStatus(appointment.id, action.nextStatus)}
+              className="min-h-12 px-5"
+            >
+              {action.label}
+            </ClayButton>
+          ) : (
+            <ClayStatusBadge tone={getStatusTone(appointment.status)}>
+              Waiting
+            </ClayStatusBadge>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -1161,7 +1532,7 @@ function TechnicianTickets({ lineItems, technician }) {
 
       {lineItems.length === 0 ? (
         <div className="clay-pressed rounded-[32px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
-          No ticket line items assigned.
+          No ticket items yet.
         </div>
       ) : (
         <div className="clay-pressed overflow-x-auto rounded-[32px]">
@@ -1191,23 +1562,17 @@ function TechnicianTickets({ lineItems, technician }) {
   );
 }
 
-function TechnicianPayout({ checkoutRecords, technician }) {
+function TechnicianPayout({ lineItems, checkoutRecords, technician }) {
   const technicianId = technician?.id;
-  const serviceRecords = checkoutRecords.filter(
-    (record) => record.technicianId === technicianId
-  );
   const tipRecords = checkoutRecords.filter(
     (record) => record.tipTechnicianId === technicianId
   );
 
-  const serviceTotal = serviceRecords.reduce(
-    (total, record) => total + parseMoney(record.serviceTotal),
+  const serviceTotal = lineItems.reduce(
+    (total, item) => total + parseMoney(item.finalAmount),
     0
   );
-  const commissionTotal = serviceRecords.reduce(
-    (total, record) => total + parseMoney(record.totals?.technicianCommission),
-    0
-  );
+  const commissionTotal = roundMoney(serviceTotal * 0.6);
   const cashTips = tipRecords.reduce(
     (total, record) => total + parseMoney(record.cashTip),
     0
@@ -1216,7 +1581,7 @@ function TechnicianPayout({ checkoutRecords, technician }) {
     (total, record) => total + parseMoney(record.cardTip),
     0
   );
-  const checkPayable = commissionTotal + cardTips;
+  const checkPayable = roundMoney(commissionTotal + cardTips);
 
   return (
     <section className="clay-card rounded-[40px] p-6">
@@ -1976,11 +2341,19 @@ function App() {
   const readyCheckoutAppointments = appointmentList.filter(
     (appointment) => appointment.status === "ready_for_checkout"
   );
+  const frontDeskTicketAppointments = appointmentList.filter((appointment) =>
+    ["in_service", "completed", "ready_for_checkout"].includes(
+      appointment.status
+    )
+  );
   const technicianAppointments = appointmentList.filter(
     (appointment) => appointment.technicianId === Number(selectedTechnicianId)
   );
   const technicianTicketLineItems = ticketLineItems.filter(
     (item) => item.technicianId === Number(selectedTechnicianId)
+  );
+  const currentTechnicianAppointment = getCurrentTechnicianAppointment(
+    technicianAppointments
   );
   const summaryCardsByRole = {
     owner: [
@@ -2178,6 +2551,13 @@ function App() {
               />
             )}
 
+            {currentRole === "front_desk" && (
+              <FrontDeskWorkflowBanner
+                walkInCount={walkIns.length}
+                readyCheckoutCount={readyCheckoutAppointments.length}
+              />
+            )}
+
             <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {summaryCards.map((card) => (
                 <StatCard
@@ -2277,35 +2657,54 @@ function App() {
         )}
 
         {currentRole !== "kiosk" && effectiveActiveTab === "check-in" && (
-          <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-            <CheckInKiosk
-              phoneInput={phoneInput}
-              setPhoneInput={setPhoneInput}
-              matchedAppointments={matchedAppointments}
-              searchMessage={searchMessage}
-              onFindAppointment={handleFindAppointment}
-              onCustomerCheckIn={handleCustomerCheckIn}
-              onJoinWalkInQueue={handleJoinWalkInQueue}
-            />
+          <>
+            {currentRole === "front_desk" && (
+              <FrontDeskQueueBanner count={walkIns.length} />
+            )}
 
-            <WalkInQueue
-              walkIns={walkIns}
-              claimForm={claimForm}
-              setClaimForm={setClaimForm}
-              onOpenClaimForm={handleOpenClaimForm}
-              onCancelClaim={handleCancelClaim}
-              onSubmitClaim={handleSubmitClaim}
-            />
-          </section>
+            <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+              <CheckInKiosk
+                phoneInput={phoneInput}
+                setPhoneInput={setPhoneInput}
+                matchedAppointments={matchedAppointments}
+                searchMessage={searchMessage}
+                onFindAppointment={handleFindAppointment}
+                onCustomerCheckIn={handleCustomerCheckIn}
+                onJoinWalkInQueue={handleJoinWalkInQueue}
+              />
+
+              <WalkInQueue
+                walkIns={walkIns}
+                claimForm={claimForm}
+                setClaimForm={setClaimForm}
+                onOpenClaimForm={handleOpenClaimForm}
+                onCancelClaim={handleCancelClaim}
+                onSubmitClaim={handleSubmitClaim}
+              />
+            </section>
+          </>
         )}
 
         {currentRole !== "kiosk" && effectiveActiveTab === "service-ticket" && (
-          <ServiceTicketBuilder
-            lineItems={ticketLineItems}
-            setLineItems={setTicketLineItems}
-            ticketStatus={ticketStatus}
-            onSubmitTicket={handleSubmitTicket}
-          />
+          <>
+            {currentRole === "front_desk" ? (
+              <FrontDeskTicketsPanel
+                appointments={frontDeskTicketAppointments}
+                lineItems={ticketLineItems}
+                setLineItems={setTicketLineItems}
+                ticketStatus={ticketStatus}
+                onSubmitTicket={handleSubmitTicket}
+                onSelectAppointment={setSelectedAppointmentId}
+              />
+            ) : (
+              <ServiceTicketBuilder
+                lineItems={ticketLineItems}
+                setLineItems={setTicketLineItems}
+                ticketStatus={ticketStatus}
+                onSubmitTicket={handleSubmitTicket}
+              />
+            )}
+          </>
         )}
 
         {currentRole !== "kiosk" && effectiveActiveTab === "checkout" && (
@@ -2315,6 +2714,7 @@ function App() {
             checkoutForm={checkoutForm}
             setCheckoutForm={setCheckoutForm}
             checkoutRecords={checkoutRecords}
+            showOwnerFinancials={currentRole === "owner"}
             onOpenCheckout={handleOpenCheckout}
             onClearCheckout={handleClearCheckout}
             onMarkPaid={handleMarkAppointmentPaid}
@@ -2326,6 +2726,16 @@ function App() {
             <TechnicianSchedule
               appointments={technicianAppointments}
               technician={selectedTechnician}
+              onSelectAppointment={setSelectedAppointmentId}
+            />
+          )}
+
+        {currentRole === "technician" &&
+          effectiveActiveTab === "current-customer" && (
+            <CurrentCustomerPanel
+              appointment={currentTechnicianAppointment}
+              technician={selectedTechnician}
+              onUpdateStatus={handleUpdateAppointmentStatus}
             />
           )}
 
@@ -2338,6 +2748,7 @@ function App() {
 
         {currentRole === "technician" && effectiveActiveTab === "my-payout" && (
           <TechnicianPayout
+            lineItems={technicianTicketLineItems}
             checkoutRecords={checkoutRecords}
             technician={selectedTechnician}
           />
