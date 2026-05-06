@@ -50,6 +50,7 @@ const workspaceTabs = [
   { id: "service-ticket", label: "Service Ticket", icon: ReceiptText },
   { id: "checkout", label: "Checkout", icon: CreditCard },
   { id: "gift-cards", label: "Gift Cards", icon: Gift },
+  { id: "staff", label: "Staff Management", icon: UserRound },
   { id: "money", label: "Money", icon: WalletCards },
   { id: "reports", label: "Reports", icon: ClipboardList },
   { id: "my-schedule", label: "My Schedule", icon: CalendarDays },
@@ -73,6 +74,7 @@ const workspaceTabsByRole = {
     "service-ticket",
     "checkout",
     "gift-cards",
+    "staff",
     "money",
     "reports",
   ],
@@ -93,6 +95,54 @@ const workspaceTabLabelOverridesByRole = {
     "service-ticket": "Tickets",
   },
 };
+
+const staffRoleOptions = [
+  { id: "owner", label: "Owner" },
+  { id: "manager", label: "Manager" },
+  { id: "front_desk", label: "Front Desk" },
+  { id: "technician", label: "Technician" },
+];
+
+const rolePermissionSummary = [
+  {
+    role: "Owner",
+    access: "All dashboards, reports, staff controls",
+    tone: "violet",
+  },
+  {
+    role: "Manager",
+    access: "Operations and limited reports",
+    tone: "sky",
+  },
+  {
+    role: "Front Desk",
+    access: "Schedule, check-in, tickets, checkout, gift cards, customers",
+    tone: "emerald",
+  },
+  {
+    role: "Technician",
+    access: "Own schedule, own tickets, own payout",
+    tone: "pink",
+  },
+  {
+    role: "Kiosk",
+    access: "Customer self check-in only",
+    tone: "amber",
+  },
+];
+
+function getInitialStaffProfiles() {
+  return technicians.map((technician) => ({
+    id: technician.id,
+    name: technician.name,
+    role: "technician",
+    active: true,
+    skills: technician.skills,
+    commissionRate: 0.6,
+    pinCode: "",
+    notes: "",
+  }));
+}
 
 function getTabsForRole(role) {
   const tabIds = workspaceTabsByRole[role] || workspaceTabsByRole.owner;
@@ -1353,6 +1403,481 @@ function FrontDeskTicketsPanel({
         onSubmitTicket={onSubmitTicket}
       />
     </div>
+  );
+}
+
+function StaffManagementPanel({ staffProfiles, setStaffProfiles }) {
+  const firstStaff = staffProfiles[0];
+  const emptyStaffForm = {
+    name: "",
+    role: "technician",
+    active: true,
+    skills: "",
+    commissionRate: "0.6",
+    pinCode: "",
+    notes: "",
+  };
+  const [selectedStaffId, setSelectedStaffId] = useState(firstStaff?.id || null);
+  const [editForm, setEditForm] = useState(() =>
+    firstStaff
+      ? {
+          name: firstStaff.name,
+          role: firstStaff.role,
+          active: firstStaff.active,
+          skills: firstStaff.skills.join(", "),
+          commissionRate: String(firstStaff.commissionRate),
+          pinCode: firstStaff.pinCode,
+          notes: firstStaff.notes,
+        }
+      : emptyStaffForm
+  );
+  const [addForm, setAddForm] = useState({
+    name: "",
+    role: "technician",
+    skills: "",
+    commissionRate: "0.6",
+    pinCode: "",
+  });
+  const [staffMessage, setStaffMessage] = useState("");
+
+  const selectedStaff =
+    staffProfiles.find(
+      (profile) => String(profile.id) === String(selectedStaffId)
+    ) || firstStaff;
+  const activeStaffCount = staffProfiles.filter((profile) => profile.active).length;
+
+  function getEditFormForStaff(staff) {
+    if (!staff) {
+      return emptyStaffForm;
+    }
+
+    return {
+      name: staff.name,
+      role: staff.role,
+      active: staff.active,
+      skills: staff.skills.join(", "),
+      commissionRate: String(staff.commissionRate),
+      pinCode: staff.pinCode,
+      notes: staff.notes,
+    };
+  }
+
+  function parseSkills(value) {
+    return value
+      .split(",")
+      .map((skill) => skill.trim())
+      .filter(Boolean);
+  }
+
+  function updateEditForm(field, value) {
+    setEditForm((currentForm) => ({
+      ...currentForm,
+      [field]: value,
+    }));
+  }
+
+  function updateAddForm(field, value) {
+    setAddForm((currentForm) => ({
+      ...currentForm,
+      [field]: value,
+    }));
+  }
+
+  function handleSelectStaff(staffId) {
+    const nextStaff = staffProfiles.find(
+      (profile) => String(profile.id) === String(staffId)
+    );
+
+    setSelectedStaffId(staffId);
+    setEditForm(getEditFormForStaff(nextStaff));
+    setStaffMessage("");
+  }
+
+  function handleSaveStaffProfile(event) {
+    event.preventDefault();
+
+    if (!selectedStaff) {
+      return;
+    }
+
+    const name = editForm.name.trim();
+    const commissionRate = parseMoney(editForm.commissionRate);
+
+    if (!name) {
+      alert("Please enter a staff name.");
+      return;
+    }
+
+    if (commissionRate < 0 || commissionRate > 1) {
+      alert("Commission rate must be between 0 and 1.");
+      return;
+    }
+
+    setStaffProfiles((currentProfiles) =>
+      currentProfiles.map((profile) =>
+        String(profile.id) === String(selectedStaff.id)
+          ? {
+              ...profile,
+              name,
+              role: editForm.role,
+              active: editForm.active,
+              skills: parseSkills(editForm.skills),
+              commissionRate,
+              pinCode: editForm.pinCode.trim(),
+              notes: editForm.notes,
+            }
+          : profile
+      )
+    );
+    setStaffMessage(`${name} updated.`);
+  }
+
+  function handleAddStaff(event) {
+    event.preventDefault();
+
+    const name = addForm.name.trim();
+    const commissionRate = parseMoney(addForm.commissionRate || 0);
+
+    if (!name) {
+      alert("Please enter a staff name.");
+      return;
+    }
+
+    if (commissionRate < 0 || commissionRate > 1) {
+      alert("Commission rate must be between 0 and 1.");
+      return;
+    }
+
+    const newStaff = {
+      id: getDemoId("staff"),
+      name,
+      role: addForm.role,
+      active: true,
+      skills: parseSkills(addForm.skills),
+      commissionRate,
+      pinCode: addForm.pinCode.trim(),
+      notes: "",
+    };
+
+    setStaffProfiles((currentProfiles) => [...currentProfiles, newStaff]);
+    setSelectedStaffId(newStaff.id);
+    setEditForm(getEditFormForStaff(newStaff));
+    setAddForm({
+      name: "",
+      role: "technician",
+      skills: "",
+      commissionRate: "0.6",
+      pinCode: "",
+    });
+    setStaffMessage(`${newStaff.name} added.`);
+  }
+
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="Owner Admin"
+        title="Staff Management"
+        description="Manage mock staff access, roles, active status, skills, PINs, and commission settings."
+        icon={UserRound}
+        iconTone="violet"
+        action={
+          <ClayStatusBadge tone="violet">
+            {activeStaffCount} active / {staffProfiles.length} staff
+          </ClayStatusBadge>
+        }
+      />
+
+      {staffMessage && (
+        <div className="mb-5 rounded-[28px] bg-emerald-100/70 px-5 py-4 text-sm font-extrabold text-emerald-700">
+          {staffMessage}
+        </div>
+      )}
+
+      <div className="mb-6 grid gap-4 lg:grid-cols-5">
+        {rolePermissionSummary.map((item) => (
+          <div
+            key={item.role}
+            className="clay-card rounded-[28px] bg-white/72 p-4"
+          >
+            <ClayStatusBadge tone={item.tone}>{item.role}</ClayStatusBadge>
+            <p className="mt-3 text-sm font-bold leading-relaxed text-[var(--clay-muted)]">
+              {item.access}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
+        <div className="space-y-6">
+          <div className="clay-card rounded-[32px] bg-white/72 p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <p className="text-sm font-black text-[var(--clay-text)]">
+                Staff List
+              </p>
+              <ClayStatusBadge tone="emerald">
+                {activeStaffCount} active
+              </ClayStatusBadge>
+            </div>
+
+            {staffProfiles.length === 0 ? (
+              <div className="clay-pressed rounded-[28px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+                No staff profiles yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {staffProfiles.map((profile) => {
+                  const isSelected =
+                    String(profile.id) === String(selectedStaff?.id);
+
+                  return (
+                    <article
+                      key={profile.id}
+                      className={`clay-card rounded-[28px] bg-white/72 p-4 transition ${
+                        isSelected ? "ring-4 ring-violet-200/75" : ""
+                      }`}
+                    >
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                          <p className="font-black text-[var(--clay-text)]">
+                            {profile.name}
+                          </p>
+                          <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+                            {formatStatus(profile.role)}
+                          </p>
+                          <p className="mt-1 text-xs font-extrabold text-[var(--clay-muted)]">
+                            {profile.skills.length > 0
+                              ? profile.skills.join(" • ")
+                              : "No skills listed"}
+                          </p>
+                        </div>
+
+                        <ClayStatusBadge
+                          tone={profile.active ? "emerald" : "rose"}
+                        >
+                          {profile.active ? "Active" : "Inactive"}
+                        </ClayStatusBadge>
+                      </div>
+
+                      <ClayButton
+                        type="button"
+                        variant={isSelected ? "primary" : "soft"}
+                        onClick={() => handleSelectStaff(profile.id)}
+                        className="mt-4 min-h-10 px-4"
+                      >
+                        {isSelected ? "Selected" : "Select"}
+                      </ClayButton>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleAddStaff}
+            className="clay-card rounded-[32px] bg-white/72 p-5"
+          >
+            <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+              Add Staff
+            </p>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <ClayField label="Name">
+                <input
+                  value={addForm.name}
+                  onChange={(event) => updateAddForm("name", event.target.value)}
+                  placeholder="New staff member"
+                  className="clay-input clay-focus text-sm font-bold"
+                />
+              </ClayField>
+
+              <ClayField label="Role">
+                <select
+                  value={addForm.role}
+                  onChange={(event) => updateAddForm("role", event.target.value)}
+                  className="clay-input clay-focus text-sm font-bold"
+                >
+                  {staffRoleOptions.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.label}
+                    </option>
+                  ))}
+                </select>
+              </ClayField>
+
+              <ClayField label="Skills">
+                <input
+                  value={addForm.skills}
+                  onChange={(event) =>
+                    updateAddForm("skills", event.target.value)
+                  }
+                  placeholder="Gel, Acrylic, Pedicure"
+                  className="clay-input clay-focus text-sm font-bold"
+                />
+              </ClayField>
+
+              <ClayField label="Commission Rate">
+                <input
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={addForm.commissionRate}
+                  onChange={(event) =>
+                    updateAddForm("commissionRate", event.target.value)
+                  }
+                  className="clay-input clay-focus text-sm font-bold"
+                />
+              </ClayField>
+
+              <ClayField label="PIN Code" className="md:col-span-2">
+                <input
+                  value={addForm.pinCode}
+                  onChange={(event) =>
+                    updateAddForm("pinCode", event.target.value)
+                  }
+                  placeholder="Mock PIN for later login"
+                  className="clay-input clay-focus text-sm font-bold"
+                />
+              </ClayField>
+            </div>
+
+            <ClayButton
+              type="submit"
+              variant="primary"
+              className="mt-5 min-h-12 w-full px-5"
+            >
+              Add Staff
+            </ClayButton>
+          </form>
+        </div>
+
+        <form
+          onSubmit={handleSaveStaffProfile}
+          className="clay-card rounded-[32px] bg-white/72 p-5"
+        >
+          <ClaySectionHeader
+            eyebrow="Selected Staff"
+            title={selectedStaff?.name || "No staff selected"}
+            description="Edit mock access settings and salon-facing staff profile details."
+            icon={UserRound}
+            iconTone="pink"
+            action={
+              selectedStaff && (
+                <ClayStatusBadge tone={selectedStaff.active ? "emerald" : "rose"}>
+                  {selectedStaff.active ? "Active" : "Inactive"}
+                </ClayStatusBadge>
+              )
+            }
+          />
+
+          {!selectedStaff ? (
+            <div className="clay-pressed rounded-[32px] p-8 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+              Select a staff member to edit their profile.
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-4 md:grid-cols-2">
+                <ClayField label="Name">
+                  <input
+                    value={editForm.name}
+                    onChange={(event) =>
+                      updateEditForm("name", event.target.value)
+                    }
+                    className="clay-input clay-focus text-sm font-bold"
+                  />
+                </ClayField>
+
+                <ClayField label="Role">
+                  <select
+                    value={editForm.role}
+                    onChange={(event) =>
+                      updateEditForm("role", event.target.value)
+                    }
+                    className="clay-input clay-focus text-sm font-bold"
+                  >
+                    {staffRoleOptions.map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.label}
+                      </option>
+                    ))}
+                  </select>
+                </ClayField>
+
+                <ClayField label="Active Status">
+                  <select
+                    value={editForm.active ? "active" : "inactive"}
+                    onChange={(event) =>
+                      updateEditForm("active", event.target.value === "active")
+                    }
+                    className="clay-input clay-focus text-sm font-bold"
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </ClayField>
+
+                <ClayField label="Commission Rate">
+                  <input
+                    type="number"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={editForm.commissionRate}
+                    onChange={(event) =>
+                      updateEditForm("commissionRate", event.target.value)
+                    }
+                    className="clay-input clay-focus text-sm font-bold"
+                  />
+                </ClayField>
+
+                <ClayField label="Skills" className="md:col-span-2">
+                  <input
+                    value={editForm.skills}
+                    onChange={(event) =>
+                      updateEditForm("skills", event.target.value)
+                    }
+                    placeholder="Gel, Acrylic, Pedicure"
+                    className="clay-input clay-focus text-sm font-bold"
+                  />
+                </ClayField>
+
+                <ClayField label="PIN Code" className="md:col-span-2">
+                  <input
+                    value={editForm.pinCode}
+                    onChange={(event) =>
+                      updateEditForm("pinCode", event.target.value)
+                    }
+                    placeholder="Mock PIN for later login"
+                    className="clay-input clay-focus text-sm font-bold"
+                  />
+                </ClayField>
+
+                <ClayField label="Notes" className="md:col-span-2">
+                  <textarea
+                    rows={5}
+                    value={editForm.notes}
+                    onChange={(event) =>
+                      updateEditForm("notes", event.target.value)
+                    }
+                    placeholder="Schedule notes, access notes, or admin reminders."
+                    className="clay-input clay-focus min-h-32 resize-none text-sm font-bold"
+                  />
+                </ClayField>
+              </div>
+
+              <ClayButton
+                type="submit"
+                variant="paid"
+                className="mt-5 min-h-12 w-full px-5"
+              >
+                Save Staff Profile
+              </ClayButton>
+            </>
+          )}
+        </form>
+      </div>
+    </section>
   );
 }
 
@@ -3611,6 +4136,10 @@ function App() {
     "glamlab-customer-profiles",
     {}
   );
+  const [staffProfiles, setStaffProfiles] = useLocalStorage(
+    "glamlab-staff-profiles",
+    getInitialStaffProfiles()
+  );
   const [currentRole, setCurrentRole] = useLocalStorage(
     "glamlab-current-role",
     "owner"
@@ -3749,6 +4278,7 @@ function App() {
     setGiftCards([]);
     setGiftCardTransactions([]);
     setCustomerProfiles({});
+    setStaffProfiles(getInitialStaffProfiles());
     setPhoneInput("");
     setMatchedAppointments([]);
     setSearchMessage("");
@@ -4460,6 +4990,13 @@ function App() {
               setGiftCardTransactions={setGiftCardTransactions}
             />
           )}
+
+        {currentRole === "owner" && effectiveActiveTab === "staff" && (
+          <StaffManagementPanel
+            staffProfiles={staffProfiles}
+            setStaffProfiles={setStaffProfiles}
+          />
+        )}
 
         {currentRole === "technician" &&
           effectiveActiveTab === "my-schedule" && (
