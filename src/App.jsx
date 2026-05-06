@@ -7,6 +7,7 @@ import {
   Clock,
   CreditCard,
   DollarSign,
+  Gift,
   Phone,
   Plus,
   ReceiptText,
@@ -47,6 +48,7 @@ const workspaceTabs = [
   { id: "check-in", label: "Check-in", icon: Phone },
   { id: "service-ticket", label: "Service Ticket", icon: ReceiptText },
   { id: "checkout", label: "Checkout", icon: CreditCard },
+  { id: "gift-cards", label: "Gift Cards", icon: Gift },
   { id: "money", label: "Money", icon: WalletCards },
   { id: "reports", label: "Reports", icon: ClipboardList },
   { id: "my-schedule", label: "My Schedule", icon: CalendarDays },
@@ -68,10 +70,17 @@ const workspaceTabsByRole = {
     "check-in",
     "service-ticket",
     "checkout",
+    "gift-cards",
     "money",
     "reports",
   ],
-  front_desk: ["schedule", "check-in", "service-ticket", "checkout"],
+  front_desk: [
+    "schedule",
+    "check-in",
+    "service-ticket",
+    "checkout",
+    "gift-cards",
+  ],
   technician: ["my-schedule", "current-customer", "my-tickets", "my-payout"],
   kiosk: [],
 };
@@ -142,6 +151,9 @@ function getStatusTone(status) {
     paid: "pink",
     cancelled: "rose",
     no_show: "amber",
+    active: "emerald",
+    depleted: "muted",
+    voided: "rose",
   };
 
   return tones[status] || tones.booked;
@@ -164,6 +176,43 @@ function roundMoney(value) {
 
 function formatMoney(value) {
   return `$${roundMoney(value).toFixed(2)}`;
+}
+
+function getDisplayTimestamp() {
+  return new Date().toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function generateGiftCardCode(existingCards = []) {
+  const existingCodes = new Set(
+    existingCards.map((card) => String(card.code).toUpperCase())
+  );
+  let code;
+
+  do {
+    code = `GLAM-${Math.floor(100000 + Math.random() * 900000)}`;
+  } while (existingCodes.has(code));
+
+  return code;
+}
+
+function getDemoId(prefix) {
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+}
+
+function createGiftCardTransaction(giftCardId, type, amount, note) {
+  return {
+    id: getDemoId("gift-card-transaction"),
+    giftCardId,
+    type,
+    amount: roundMoney(amount),
+    note,
+    createdAt: getDisplayTimestamp(),
+  };
 }
 
 function calculateCheckoutTotals({
@@ -1099,6 +1148,550 @@ function FrontDeskTicketsPanel({
         onSubmitTicket={onSubmitTicket}
       />
     </div>
+  );
+}
+
+function GiftCardsPanel({
+  currentRole,
+  giftCards,
+  setGiftCards,
+  giftCardTransactions,
+  setGiftCardTransactions,
+}) {
+  const [createForm, setCreateForm] = useState({
+    customerName: "",
+    amount: "",
+    customCode: "",
+  });
+  const [searchCode, setSearchCode] = useState("");
+  const [selectedGiftCardId, setSelectedGiftCardId] = useState(null);
+  const [redeemAmount, setRedeemAmount] = useState("");
+  const [redeemNote, setRedeemNote] = useState("");
+  const [giftCardMessage, setGiftCardMessage] = useState("");
+
+  const selectedGiftCard = giftCards.find(
+    (giftCard) => giftCard.id === selectedGiftCardId
+  );
+  const selectedTransactions = giftCardTransactions
+    .filter((transaction) => transaction.giftCardId === selectedGiftCardId)
+    .slice()
+    .reverse();
+  const canVoidGiftCards = currentRole === "owner";
+
+  function updateCreateForm(field, value) {
+    setCreateForm((currentForm) => ({
+      ...currentForm,
+      [field]: value,
+    }));
+  }
+
+  function handleCreateGiftCard(event) {
+    event.preventDefault();
+
+    const customerName = createForm.customerName.trim();
+    const amount = roundMoney(parseMoney(createForm.amount));
+    const code = createForm.customCode.trim()
+      ? createForm.customCode.trim().toUpperCase()
+      : generateGiftCardCode(giftCards);
+
+    if (!customerName) {
+      alert("Please enter the gift card customer name.");
+      return;
+    }
+
+    if (amount <= 0) {
+      alert("Please enter a gift card amount greater than 0.");
+      return;
+    }
+
+    const codeExists = giftCards.some(
+      (giftCard) => giftCard.code.toUpperCase() === code
+    );
+
+    if (codeExists) {
+      alert("A gift card with this code already exists.");
+      return;
+    }
+
+    const giftCard = {
+      id: getDemoId("gift-card"),
+      code,
+      customerName,
+      originalAmount: amount,
+      balance: amount,
+      status: "active",
+      createdAt: getDisplayTimestamp(),
+    };
+
+    setGiftCards((currentCards) => [giftCard, ...currentCards]);
+    setGiftCardTransactions((currentTransactions) => [
+      ...currentTransactions,
+      createGiftCardTransaction(
+        giftCard.id,
+        "create",
+        amount,
+        `Gift card created for ${customerName}.`
+      ),
+    ]);
+    setSelectedGiftCardId(giftCard.id);
+    setCreateForm({
+      customerName: "",
+      amount: "",
+      customCode: "",
+    });
+    setGiftCardMessage(`Gift card ${code} created.`);
+  }
+
+  function handleSearchGiftCard(event) {
+    event.preventDefault();
+
+    const normalizedCode = searchCode.trim().toUpperCase();
+
+    if (!normalizedCode) {
+      setGiftCardMessage("Enter a gift card code to search.");
+      return;
+    }
+
+    const match = giftCards.find(
+      (giftCard) => giftCard.code.toUpperCase() === normalizedCode
+    );
+
+    if (!match) {
+      setSelectedGiftCardId(null);
+      setGiftCardMessage(`No gift card found for ${normalizedCode}.`);
+      return;
+    }
+
+    setSelectedGiftCardId(match.id);
+    setGiftCardMessage(`Gift card ${match.code} selected.`);
+  }
+
+  function handleRedeemGiftCard(event) {
+    event.preventDefault();
+
+    if (!selectedGiftCard) {
+      alert("Please select a gift card first.");
+      return;
+    }
+
+    if (selectedGiftCard.status !== "active") {
+      alert("Only active gift cards can be redeemed.");
+      return;
+    }
+
+    const amount = roundMoney(parseMoney(redeemAmount));
+
+    if (amount <= 0) {
+      alert("Redeem amount must be greater than 0.");
+      return;
+    }
+
+    if (amount > selectedGiftCard.balance) {
+      alert("Redeem amount cannot exceed the gift card balance.");
+      return;
+    }
+
+    const nextBalance = roundMoney(selectedGiftCard.balance - amount);
+    const nextStatus = nextBalance === 0 ? "depleted" : "active";
+
+    setGiftCards((currentCards) =>
+      currentCards.map((giftCard) =>
+        giftCard.id === selectedGiftCard.id
+          ? {
+              ...giftCard,
+              balance: nextBalance,
+              status: nextStatus,
+            }
+          : giftCard
+      )
+    );
+    setGiftCardTransactions((currentTransactions) => [
+      ...currentTransactions,
+      createGiftCardTransaction(
+        selectedGiftCard.id,
+        "redeem",
+        amount,
+        redeemNote.trim() || "Gift card redeemed at checkout."
+      ),
+    ]);
+    setRedeemAmount("");
+    setRedeemNote("");
+    setGiftCardMessage(
+      `${formatMoney(amount)} redeemed from ${selectedGiftCard.code}.`
+    );
+  }
+
+  function handleVoidGiftCard() {
+    if (!selectedGiftCard || currentRole !== "owner") {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Void gift card ${selectedGiftCard.code}? This sets the balance to $0.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setGiftCards((currentCards) =>
+      currentCards.map((giftCard) =>
+        giftCard.id === selectedGiftCard.id
+          ? {
+              ...giftCard,
+              balance: 0,
+              status: "voided",
+            }
+          : giftCard
+      )
+    );
+    setGiftCardTransactions((currentTransactions) => [
+      ...currentTransactions,
+      createGiftCardTransaction(
+        selectedGiftCard.id,
+        "void",
+        selectedGiftCard.balance,
+        "Gift card voided by owner."
+      ),
+    ]);
+    setGiftCardMessage(`Gift card ${selectedGiftCard.code} voided.`);
+  }
+
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="POS"
+        title="Gift Cards"
+        description="Create, search, redeem, and review salon gift cards. Owner access is required to void a card."
+        icon={Gift}
+        iconTone="pink"
+        action={
+          <ClayStatusBadge tone="pink">
+            {giftCards.length} cards
+          </ClayStatusBadge>
+        }
+      />
+
+      {giftCardMessage && (
+        <div className="mb-5 rounded-[28px] bg-violet-100/60 px-5 py-4 text-sm font-extrabold text-violet-700">
+          {giftCardMessage}
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
+        <div className="space-y-6">
+          <form
+            onSubmit={handleCreateGiftCard}
+            className="clay-card rounded-[32px] bg-white/72 p-5"
+          >
+            <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+              Create Gift Card
+            </p>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <ClayField label="Customer Name">
+                <input
+                  value={createForm.customerName}
+                  onChange={(event) =>
+                    updateCreateForm("customerName", event.target.value)
+                  }
+                  placeholder="Test Customer"
+                  className="clay-input clay-focus text-sm font-bold"
+                />
+              </ClayField>
+
+              <ClayField label="Amount">
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={createForm.amount}
+                  onChange={(event) =>
+                    updateCreateForm("amount", event.target.value)
+                  }
+                  placeholder="100"
+                  className="clay-input clay-focus text-sm font-bold"
+                />
+              </ClayField>
+
+              <ClayField label="Custom Code" className="md:col-span-2">
+                <input
+                  value={createForm.customCode}
+                  onChange={(event) =>
+                    updateCreateForm("customCode", event.target.value)
+                  }
+                  placeholder="Optional, e.g. GLAM-VIP100"
+                  className="clay-input clay-focus text-sm font-bold"
+                />
+              </ClayField>
+            </div>
+
+            <ClayButton
+              type="submit"
+              variant="primary"
+              className="mt-5 min-h-12 w-full px-5"
+            >
+              Create Gift Card
+            </ClayButton>
+          </form>
+
+          <form
+            onSubmit={handleSearchGiftCard}
+            className="clay-card rounded-[32px] bg-white/72 p-5"
+          >
+            <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+              Search Gift Card
+            </p>
+
+            <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+              <ClayField label="Gift Card Code">
+                <input
+                  value={searchCode}
+                  onChange={(event) => setSearchCode(event.target.value)}
+                  placeholder="GLAM-123456"
+                  className="clay-input clay-focus text-sm font-bold"
+                />
+              </ClayField>
+
+              <ClayButton
+                type="submit"
+                variant="sky"
+                className="min-h-12 px-5"
+              >
+                Search
+              </ClayButton>
+            </div>
+          </form>
+
+          <div className="clay-card rounded-[32px] bg-white/72 p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <p className="text-sm font-black text-[var(--clay-text)]">
+                Gift Card List
+              </p>
+              <ClayStatusBadge tone="violet">
+                {giftCards.filter((card) => card.status === "active").length}{" "}
+                active
+              </ClayStatusBadge>
+            </div>
+
+            {giftCards.length === 0 ? (
+              <div className="clay-pressed rounded-[28px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+                No gift cards created yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {giftCards.map((giftCard) => {
+                  const isSelected = giftCard.id === selectedGiftCardId;
+
+                  return (
+                    <article
+                      key={giftCard.id}
+                      className={`clay-card rounded-[28px] bg-white/72 p-4 transition ${
+                        isSelected ? "ring-4 ring-pink-200/75" : ""
+                      }`}
+                    >
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                          <p className="font-black text-[var(--clay-text)]">
+                            {giftCard.code}
+                          </p>
+                          <p className="text-sm font-bold text-[var(--clay-muted)]">
+                            {giftCard.customerName}
+                          </p>
+                          <p className="text-xs font-extrabold text-[var(--clay-muted)]">
+                            Created {giftCard.createdAt}
+                          </p>
+                        </div>
+
+                        <div className="text-left sm:text-right">
+                          <p className="text-xl font-black text-[var(--clay-text)]">
+                            {formatMoney(giftCard.balance)}
+                          </p>
+                          <ClayStatusBadge
+                            tone={getStatusTone(giftCard.status)}
+                            className="mt-1"
+                          >
+                            {formatStatus(giftCard.status)}
+                          </ClayStatusBadge>
+                        </div>
+                      </div>
+
+                      <ClayButton
+                        type="button"
+                        variant={isSelected ? "pink" : "soft"}
+                        onClick={() => setSelectedGiftCardId(giftCard.id)}
+                        className="mt-4 min-h-10 px-4"
+                      >
+                        {isSelected ? "Selected" : "Select"}
+                      </ClayButton>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          {!selectedGiftCard ? (
+            <div className="clay-pressed flex min-h-[24rem] items-center justify-center rounded-[40px] p-8 text-center">
+              <div>
+                <ClayIconOrb
+                  icon={Gift}
+                  tone="pink"
+                  className="mx-auto h-16 w-16 rounded-[32px]"
+                />
+                <p className="mt-4 text-lg font-black text-[var(--clay-text)]">
+                  Select or search a gift card
+                </p>
+                <p className="mt-2 max-w-md text-sm font-bold text-[var(--clay-muted)]">
+                  Details, redemption, void controls, and transaction history
+                  will appear here.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="text-sm font-extrabold text-[var(--clay-pink)]">
+                      Selected Gift Card
+                    </p>
+                    <h3 className="mt-1 text-3xl font-black text-[var(--clay-text)]">
+                      {selectedGiftCard.code}
+                    </h3>
+                    <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+                      {selectedGiftCard.customerName}
+                    </p>
+                  </div>
+
+                  <ClayStatusBadge tone={getStatusTone(selectedGiftCard.status)}>
+                    {formatStatus(selectedGiftCard.status)}
+                  </ClayStatusBadge>
+                </div>
+
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  <CheckoutSummaryItem
+                    label="Original Amount"
+                    value={formatMoney(selectedGiftCard.originalAmount)}
+                    tone="violet"
+                  />
+                  <CheckoutSummaryItem
+                    label="Current Balance"
+                    value={formatMoney(selectedGiftCard.balance)}
+                    tone={
+                      selectedGiftCard.status === "active"
+                        ? "emerald"
+                        : "slate"
+                    }
+                  />
+                </div>
+
+                {canVoidGiftCards && selectedGiftCard.status !== "voided" && (
+                  <ClayButton
+                    type="button"
+                    variant="danger"
+                    onClick={handleVoidGiftCard}
+                    className="mt-5 min-h-11 px-5"
+                  >
+                    Void Gift Card
+                  </ClayButton>
+                )}
+              </div>
+
+              <form
+                onSubmit={handleRedeemGiftCard}
+                className="clay-card rounded-[32px] bg-white/72 p-5"
+              >
+                <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+                  Redeem Gift Card
+                </p>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <ClayField label="Redeem Amount">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={redeemAmount}
+                      disabled={selectedGiftCard.status !== "active"}
+                      onChange={(event) => setRedeemAmount(event.target.value)}
+                      placeholder="25"
+                      className="clay-input clay-focus text-sm font-bold"
+                    />
+                  </ClayField>
+
+                  <ClayField label="Note">
+                    <input
+                      value={redeemNote}
+                      disabled={selectedGiftCard.status !== "active"}
+                      onChange={(event) => setRedeemNote(event.target.value)}
+                      placeholder="Applied at checkout"
+                      className="clay-input clay-focus text-sm font-bold"
+                    />
+                  </ClayField>
+                </div>
+
+                <ClayButton
+                  type="submit"
+                  variant="emerald"
+                  disabled={selectedGiftCard.status !== "active"}
+                  className="mt-5 min-h-12 w-full px-5"
+                >
+                  Redeem Gift Card
+                </ClayButton>
+              </form>
+
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+                  Transaction History
+                </p>
+
+                {selectedTransactions.length === 0 ? (
+                  <div className="clay-pressed rounded-[28px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+                    No transactions yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {selectedTransactions.map((transaction) => (
+                      <article
+                        key={transaction.id}
+                        className="clay-pressed rounded-[24px] p-4"
+                      >
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <ClayStatusBadge
+                              tone={getStatusTone(
+                                transaction.type === "void"
+                                  ? "voided"
+                                  : "active"
+                              )}
+                            >
+                              {formatStatus(transaction.type)}
+                            </ClayStatusBadge>
+                            <p className="mt-2 text-sm font-bold text-[var(--clay-muted)]">
+                              {transaction.note}
+                            </p>
+                            <p className="mt-1 text-xs font-extrabold text-[var(--clay-muted)]">
+                              {transaction.createdAt}
+                            </p>
+                          </div>
+
+                          <p className="text-lg font-black text-[var(--clay-text)]">
+                            {formatMoney(transaction.amount)}
+                          </p>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -2161,6 +2754,11 @@ function App() {
     "glamlab-checkout-records",
     []
   );
+  const [giftCards, setGiftCards] = useLocalStorage("glamlab-gift-cards", []);
+  const [giftCardTransactions, setGiftCardTransactions] = useLocalStorage(
+    "glamlab-gift-card-transactions",
+    []
+  );
   const [currentRole, setCurrentRole] = useLocalStorage(
     "glamlab-current-role",
     "owner"
@@ -2284,7 +2882,7 @@ function App() {
   
   function handleResetDemoData() {
     const confirmed = window.confirm(
-      "Reset all demo data? This will clear new appointments, walk-ins, ticket items, and checkout records."
+      "Reset all demo data? This will clear new appointments, walk-ins, ticket items, checkout records, and gift cards."
     );
 
     if (!confirmed) {
@@ -2296,6 +2894,8 @@ function App() {
     setTicketLineItems([]);
     setTicketStatus("draft");
     setCheckoutRecords([]);
+    setGiftCards([]);
+    setGiftCardTransactions([]);
     setPhoneInput("");
     setMatchedAppointments([]);
     setSearchMessage("");
@@ -2987,6 +3587,17 @@ function App() {
             onMarkPaid={handleMarkAppointmentPaid}
           />
         )}
+
+        {(currentRole === "owner" || currentRole === "front_desk") &&
+          effectiveActiveTab === "gift-cards" && (
+            <GiftCardsPanel
+              currentRole={currentRole}
+              giftCards={giftCards}
+              setGiftCards={setGiftCards}
+              giftCardTransactions={giftCardTransactions}
+              setGiftCardTransactions={setGiftCardTransactions}
+            />
+          )}
 
         {currentRole === "technician" &&
           effectiveActiveTab === "my-schedule" && (
