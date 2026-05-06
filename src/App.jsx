@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  CreditCard,
   DollarSign,
   Phone,
   Plus,
@@ -45,6 +46,7 @@ const workspaceTabs = [
   { id: "schedule", label: "Schedule", icon: CalendarDays },
   { id: "check-in", label: "Check-in", icon: Phone },
   { id: "service-ticket", label: "Service Ticket", icon: ReceiptText },
+  { id: "checkout", label: "Checkout", icon: CreditCard },
   { id: "money", label: "Money", icon: WalletCards },
 ];
 
@@ -92,6 +94,7 @@ function getStatusTone(status) {
     waiting: "amber",
     in_service: "violet",
     completed: "muted",
+    ready_for_checkout: "amber",
     paid: "pink",
     cancelled: "rose",
     no_show: "amber",
@@ -105,6 +108,62 @@ function formatStatus(status) {
     .split("_")
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(" ");
+}
+
+function parseMoney(value) {
+  return Number(value) || 0;
+}
+
+function roundMoney(value) {
+  return Math.round(value * 100) / 100;
+}
+
+function formatMoney(value) {
+  return `$${roundMoney(value).toFixed(2)}`;
+}
+
+function calculateCheckoutTotals({
+  serviceTotal,
+  discount,
+  cashServicePaid,
+  cardServicePaid,
+  cashTip,
+  cardTip,
+}) {
+  const grossServiceTotal = parseMoney(serviceTotal);
+  const discountAmount = parseMoney(discount);
+  const servicePaidTotal = parseMoney(cashServicePaid) + parseMoney(cardServicePaid);
+  const technicianCommission = roundMoney(grossServiceTotal * 0.6);
+  const netOwnerShare = roundMoney(grossServiceTotal * 0.4 - discountAmount);
+  const cashTipKept = parseMoney(cashTip);
+  const cardTipPayable = parseMoney(cardTip);
+
+  return {
+    grossServiceTotal,
+    discount: discountAmount,
+    servicePaidTotal: roundMoney(servicePaidTotal),
+    netOwnerShare,
+    technicianCommission,
+    cashTipKept,
+    cardTipPayable,
+    totalTechnicianCheckPayable: roundMoney(
+      technicianCommission + cardTipPayable
+    ),
+  };
+}
+
+function getDefaultCheckoutForm(appointment) {
+  const service = appointment ? getService(appointment.serviceId) : null;
+
+  return {
+    serviceTotal: String(service?.price || 0),
+    discount: "0",
+    cashServicePaid: "0",
+    cardServicePaid: "0",
+    cashTip: "0",
+    cardTip: "0",
+    tipTechnicianId: appointment?.technicianId || technicians[0]?.id || "",
+  };
 }
 
 function StatCard({ label, value, icon: Icon, accent }) {
@@ -135,7 +194,7 @@ function WorkspaceTabs({ activeTab, onTabChange }) {
   return (
     <section className="clay-card rounded-[32px] p-2">
       <div
-        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5"
         role="tablist"
         aria-label="Workspace tabs"
       >
@@ -185,6 +244,7 @@ function AppointmentCard({ appointment, onClick }) {
     waiting: "border-l-amber-400",
     in_service: "border-l-violet-500",
     completed: "border-l-slate-300",
+    ready_for_checkout: "border-l-amber-500",
     paid: "border-l-pink-500",
     cancelled: "border-l-rose-400",
     no_show: "border-l-amber-500",
@@ -550,7 +610,434 @@ function WalkInQueue({
   );
 }
 
-function AppointmentDetailsDrawer({ appointment, onClose }) {
+function CheckoutSummaryItem({ label, value, tone = "violet" }) {
+  const tones = {
+    violet: "bg-violet-100/70 text-violet-700",
+    pink: "bg-pink-100/70 text-pink-700",
+    sky: "bg-sky-100/70 text-sky-700",
+    emerald: "bg-emerald-100/70 text-emerald-700",
+    amber: "bg-amber-100/70 text-amber-700",
+    slate: "bg-slate-100/70 text-slate-700",
+  };
+
+  return (
+    <div className={`rounded-[24px] p-4 ${tones[tone] || tones.violet}`}>
+      <p className="text-xs font-extrabold text-[var(--clay-muted)]">
+        {label}
+      </p>
+      <p className="mt-1 text-2xl font-black">{value}</p>
+    </div>
+  );
+}
+
+function CheckoutPanel({
+  readyAppointments,
+  selectedCheckoutAppointmentId,
+  checkoutForm,
+  setCheckoutForm,
+  checkoutRecords,
+  onOpenCheckout,
+  onClearCheckout,
+  onMarkPaid,
+}) {
+  const selectedAppointment = readyAppointments.find(
+    (appointment) => appointment.id === selectedCheckoutAppointmentId
+  );
+
+  const selectedCustomer = selectedAppointment?.customerId
+    ? getCustomer(selectedAppointment.customerId)
+    : null;
+
+  const selectedService = selectedAppointment
+    ? getService(selectedAppointment.serviceId)
+    : null;
+
+  const selectedTechnician = selectedAppointment
+    ? getTechnician(selectedAppointment.technicianId)
+    : null;
+
+  const checkoutTotals = calculateCheckoutTotals(checkoutForm);
+
+  function updateCheckoutField(field, value) {
+    setCheckoutForm((currentForm) => ({
+      ...currentForm,
+      [field]: value,
+    }));
+  }
+
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="Front Desk"
+        title="Checkout"
+        description="Review ready appointments, collect service payments and tips, then mark the customer paid."
+        icon={CreditCard}
+        iconTone="emerald"
+        action={
+          <ClayStatusBadge tone="emerald">
+            {checkoutRecords.length} paid records saved
+          </ClayStatusBadge>
+        }
+      />
+
+      <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
+        <div>
+          <p className="mb-3 text-sm font-black text-[var(--clay-text)]">
+            Ready for Checkout
+          </p>
+
+          {readyAppointments.length === 0 ? (
+            <div className="clay-pressed rounded-[32px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+              No appointments are ready for checkout.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {readyAppointments.map((appointment) => {
+                const customer = appointment.customerId
+                  ? getCustomer(appointment.customerId)
+                  : null;
+                const service = getService(appointment.serviceId);
+                const technician = getTechnician(appointment.technicianId);
+                const displayName =
+                  customer?.name ||
+                  appointment.walkInName ||
+                  "Walk-in Customer";
+                const displayPhone = customer?.phone || appointment.walkInPhone;
+                const isSelected =
+                  appointment.id === selectedCheckoutAppointmentId;
+
+                return (
+                  <article
+                    key={appointment.id}
+                    className={`clay-card rounded-[32px] bg-white/72 p-4 transition ${
+                      isSelected ? "ring-4 ring-emerald-200/70" : ""
+                    }`}
+                  >
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-black text-[var(--clay-text)]">
+                          {displayName}
+                        </h3>
+
+                        {displayPhone && (
+                          <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                            <Phone className="h-4 w-4 text-[var(--clay-sky)]" />
+                            {displayPhone}
+                          </p>
+                        )}
+
+                        <p className="mt-2 text-sm font-bold text-[var(--clay-muted)]">
+                          {service?.name} with {technician?.name}
+                        </p>
+
+                        <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                          <Clock className="h-4 w-4 text-[var(--clay-accent)]" />
+                          {appointment.startTime} - {appointment.endTime}
+                        </p>
+
+                        <ClayStatusBadge
+                          tone={getStatusTone(appointment.status)}
+                          className="mt-3"
+                        >
+                          {formatStatus(appointment.status)}
+                        </ClayStatusBadge>
+                      </div>
+
+                      <ClayButton
+                        type="button"
+                        variant={isSelected ? "emerald" : "sky"}
+                        onClick={() => onOpenCheckout(appointment)}
+                        className="min-h-11 px-4"
+                      >
+                        Open Checkout
+                      </ClayButton>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div>
+          {!selectedAppointment ? (
+            <div className="clay-pressed flex min-h-[24rem] items-center justify-center rounded-[40px] p-8 text-center">
+              <div>
+                <ClayIconOrb
+                  icon={CreditCard}
+                  tone="emerald"
+                  className="mx-auto h-16 w-16 rounded-[32px]"
+                />
+                <p className="mt-4 text-lg font-black text-[var(--clay-text)]">
+                  Select a ready appointment
+                </p>
+                <p className="mt-2 max-w-md text-sm font-bold text-[var(--clay-muted)]">
+                  The checkout form will open here with the appointment service
+                  price filled in as the default service total.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="text-sm font-extrabold text-[var(--clay-pink)]">
+                      Checking Out
+                    </p>
+                    <h3 className="mt-1 text-2xl font-black text-[var(--clay-text)]">
+                      {selectedCustomer?.name ||
+                        selectedAppointment.walkInName ||
+                        "Walk-in Customer"}
+                    </h3>
+                    <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+                      {selectedService?.name} with {selectedTechnician?.name}
+                    </p>
+                  </div>
+
+                  <ClayButton
+                    type="button"
+                    variant="soft"
+                    onClick={onClearCheckout}
+                    className="min-h-10 px-4"
+                  >
+                    Close
+                  </ClayButton>
+                </div>
+              </div>
+
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+                  Service Payment
+                </p>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <ClayField label="Service Total">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={checkoutForm.serviceTotal}
+                      onChange={(event) =>
+                        updateCheckoutField("serviceTotal", event.target.value)
+                      }
+                      className="clay-input clay-focus text-sm font-bold"
+                    />
+                  </ClayField>
+
+                  <ClayField label="Discount">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={checkoutForm.discount}
+                      onChange={(event) =>
+                        updateCheckoutField("discount", event.target.value)
+                      }
+                      className="clay-input clay-focus text-sm font-bold"
+                    />
+                  </ClayField>
+
+                  <ClayField label="Cash Service Paid">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={checkoutForm.cashServicePaid}
+                      onChange={(event) =>
+                        updateCheckoutField(
+                          "cashServicePaid",
+                          event.target.value
+                        )
+                      }
+                      className="clay-input clay-focus text-sm font-bold"
+                    />
+                  </ClayField>
+
+                  <ClayField label="Card Service Paid">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={checkoutForm.cardServicePaid}
+                      onChange={(event) =>
+                        updateCheckoutField(
+                          "cardServicePaid",
+                          event.target.value
+                        )
+                      }
+                      className="clay-input clay-focus text-sm font-bold"
+                    />
+                  </ClayField>
+                </div>
+
+                <p className="mt-3 rounded-[22px] bg-sky-100/70 px-4 py-3 text-sm font-extrabold text-sky-700">
+                  Service payment collected:{" "}
+                  {formatMoney(checkoutTotals.servicePaidTotal)}
+                </p>
+              </div>
+
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+                  Tips
+                </p>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <ClayField label="Cash Tip">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={checkoutForm.cashTip}
+                      onChange={(event) =>
+                        updateCheckoutField("cashTip", event.target.value)
+                      }
+                      className="clay-input clay-focus text-sm font-bold"
+                    />
+                  </ClayField>
+
+                  <ClayField label="Card Tip">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={checkoutForm.cardTip}
+                      onChange={(event) =>
+                        updateCheckoutField("cardTip", event.target.value)
+                      }
+                      className="clay-input clay-focus text-sm font-bold"
+                    />
+                  </ClayField>
+
+                  <ClayField label="Tip Assigned Technician" className="md:col-span-2">
+                    <select
+                      value={checkoutForm.tipTechnicianId}
+                      onChange={(event) =>
+                        updateCheckoutField(
+                          "tipTechnicianId",
+                          event.target.value
+                        )
+                      }
+                      className="clay-input clay-focus text-sm font-bold"
+                    >
+                      {technicians.map((technician) => (
+                        <option key={technician.id} value={technician.id}>
+                          {technician.name}
+                        </option>
+                      ))}
+                    </select>
+                  </ClayField>
+                </div>
+              </div>
+
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+                  Split Summary
+                </p>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <CheckoutSummaryItem
+                    label="Gross Service Total"
+                    value={formatMoney(checkoutTotals.grossServiceTotal)}
+                    tone="sky"
+                  />
+                  <CheckoutSummaryItem
+                    label="Discount"
+                    value={formatMoney(checkoutTotals.discount)}
+                    tone="pink"
+                  />
+                  <CheckoutSummaryItem
+                    label="Net Owner Share"
+                    value={formatMoney(checkoutTotals.netOwnerShare)}
+                    tone="violet"
+                  />
+                  <CheckoutSummaryItem
+                    label="Technician Commission"
+                    value={formatMoney(checkoutTotals.technicianCommission)}
+                    tone="emerald"
+                  />
+                  <CheckoutSummaryItem
+                    label="Cash Tip Kept"
+                    value={formatMoney(checkoutTotals.cashTipKept)}
+                    tone="amber"
+                  />
+                  <CheckoutSummaryItem
+                    label="Card Tip Payable"
+                    value={formatMoney(checkoutTotals.cardTipPayable)}
+                    tone="sky"
+                  />
+                  <CheckoutSummaryItem
+                    label="Total Technician Check Payable"
+                    value={formatMoney(
+                      checkoutTotals.totalTechnicianCheckPayable
+                    )}
+                    tone="emerald"
+                  />
+                </div>
+
+                <ClayButton
+                  type="button"
+                  variant="paid"
+                  onClick={() =>
+                    onMarkPaid(
+                      selectedAppointment,
+                      checkoutForm,
+                      checkoutTotals
+                    )
+                  }
+                  className="mt-5 min-h-12 w-full px-5"
+                >
+                  Mark Paid
+                </ClayButton>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function getStatusActions(status) {
+  const actions = {
+    booked: [
+      { label: "Mark Confirmed", nextStatus: "confirmed", variant: "sky" },
+      { label: "Check In", nextStatus: "checked_in", variant: "emerald" },
+      { label: "Cancel", nextStatus: "cancelled", variant: "danger" },
+    ],
+    confirmed: [
+      { label: "Check In", nextStatus: "checked_in", variant: "emerald" },
+      { label: "Cancel", nextStatus: "cancelled", variant: "danger" },
+    ],
+    checked_in: [
+      { label: "Start Service", nextStatus: "in_service", variant: "primary" },
+      { label: "Cancel", nextStatus: "cancelled", variant: "danger" },
+    ],
+    waiting: [
+      { label: "Start Service", nextStatus: "in_service", variant: "primary" },
+      { label: "Cancel", nextStatus: "cancelled", variant: "danger" },
+    ],
+    in_service: [
+      { label: "Complete Service", nextStatus: "completed", variant: "sky" },
+    ],
+    completed: [
+      {
+        label: "Ready for Checkout",
+        nextStatus: "ready_for_checkout",
+        variant: "amber",
+      },
+    ],
+    ready_for_checkout: [
+      { label: "Mark Paid", nextStatus: "paid", variant: "paid" },
+    ],
+    paid: [{ label: "Paid", disabled: true, variant: "paid" }],
+    cancelled: [{ label: "Cancelled", disabled: true, variant: "danger" }],
+  };
+
+  return actions[status] || [];
+}
+
+function AppointmentDetailsDrawer({ appointment, onClose, onUpdateStatus }) {
   if (!appointment) {
     return null;
   }
@@ -659,6 +1146,30 @@ function AppointmentDetailsDrawer({ appointment, onClose }) {
             </div>
           </div>
 
+          <div>
+            <p className="mb-3 text-sm font-black text-[var(--clay-text)]">
+              Quick Actions
+            </p>
+
+            <div className="clay-pressed grid gap-3 rounded-[28px] p-4 sm:grid-cols-2">
+              {getStatusActions(appointment.status).map((action) => (
+                <ClayButton
+                  key={action.label}
+                  type="button"
+                  variant={action.variant}
+                  disabled={action.disabled}
+                  onClick={() =>
+                    action.nextStatus &&
+                    onUpdateStatus?.(appointment.id, action.nextStatus)
+                  }
+                  className="min-h-12 w-full px-4 py-3"
+                >
+                  {action.label}
+                </ClayButton>
+              ))}
+            </div>
+          </div>
+
           {appointment.checkedInAt && (
             <div className="rounded-[24px] bg-emerald-100/80 p-4 text-sm font-extrabold text-emerald-700">
               Checked in at {appointment.checkedInAt}
@@ -733,9 +1244,16 @@ function App() {
     "glamlab-ticket-status",
     "draft"
   );
+  const [checkoutRecords, setCheckoutRecords] = useLocalStorage(
+    "glamlab-checkout-records",
+    []
+  );
   const [activeTab, setActiveTab] = useState("schedule");
   const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState(null);
+  const [selectedCheckoutAppointmentId, setSelectedCheckoutAppointmentId] =
+    useState(null);
+  const [checkoutForm, setCheckoutForm] = useState(getDefaultCheckoutForm(null));
 
   const [claimForm, setClaimForm] = useState({
     walkInId: null,
@@ -761,10 +1279,75 @@ function App() {
       newAppointment,
     ]);
   }
+
+  function handleUpdateAppointmentStatus(appointmentId, nextStatus) {
+    if (nextStatus === "cancelled") {
+      const confirmed = window.confirm(
+        "Cancel this appointment? This will update the salon board immediately."
+      );
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    const now = getCurrentTime();
+
+    function getUpdatedAppointment(appointment) {
+      const updatedAppointment = {
+        ...appointment,
+        status: nextStatus,
+      };
+
+      if (nextStatus === "checked_in" && !appointment.checkedInAt) {
+        updatedAppointment.checkedInAt = now;
+      }
+
+      if (nextStatus === "in_service" && !appointment.startedAt) {
+        updatedAppointment.startedAt = now;
+      }
+
+      if (nextStatus === "completed" && !appointment.completedAt) {
+        updatedAppointment.completedAt = now;
+      }
+
+      if (
+        nextStatus === "ready_for_checkout" &&
+        !appointment.readyForCheckoutAt
+      ) {
+        updatedAppointment.readyForCheckoutAt = now;
+      }
+
+      if (nextStatus === "paid" && !appointment.paidAt) {
+        updatedAppointment.paidAt = now;
+      }
+
+      return updatedAppointment;
+    }
+
+    setAppointmentList((currentAppointments) =>
+      currentAppointments.map((appointment) =>
+        appointment.id === appointmentId
+          ? getUpdatedAppointment(appointment)
+          : appointment
+      )
+    );
+
+    setMatchedAppointments((currentAppointments) =>
+      currentAppointments.map((item) =>
+        item.appointment.id === appointmentId
+          ? {
+              ...item,
+              appointment: getUpdatedAppointment(item.appointment),
+            }
+          : item
+      )
+    );
+  }
   
   function handleResetDemoData() {
     const confirmed = window.confirm(
-      "Reset all demo data? This will clear new appointments, walk-ins, and ticket items."
+      "Reset all demo data? This will clear new appointments, walk-ins, ticket items, and checkout records."
     );
 
     if (!confirmed) {
@@ -775,8 +1358,11 @@ function App() {
     setWalkIns([]);
     setTicketLineItems([]);
     setTicketStatus("draft");
+    setCheckoutRecords([]);
     setMatchedAppointments([]);
     setSelectedAppointmentId(null);
+    setSelectedCheckoutAppointmentId(null);
+    setCheckoutForm(getDefaultCheckoutForm(null));
   }
 
   function handleSubmitTicket() {
@@ -786,6 +1372,55 @@ function App() {
     }
 
     setTicketStatus("ready_for_checkout");
+  }
+
+  function handleOpenCheckout(appointment) {
+    setSelectedCheckoutAppointmentId(appointment.id);
+    setCheckoutForm(getDefaultCheckoutForm(appointment));
+  }
+
+  function handleClearCheckout() {
+    setSelectedCheckoutAppointmentId(null);
+    setCheckoutForm(getDefaultCheckoutForm(null));
+  }
+
+  function handleMarkAppointmentPaid(appointment, form, totals) {
+    const customer = appointment.customerId
+      ? getCustomer(appointment.customerId)
+      : null;
+    const service = getService(appointment.serviceId);
+    const technician = getTechnician(appointment.technicianId);
+    const tipTechnician = getTechnician(Number(form.tipTechnicianId));
+    const paidAt = getCurrentTime();
+
+    const checkoutRecord = {
+      id: Date.now(),
+      appointmentId: appointment.id,
+      customerName:
+        customer?.name || appointment.walkInName || "Walk-in Customer",
+      customerPhone: customer?.phone || appointment.walkInPhone || "",
+      serviceId: appointment.serviceId,
+      serviceName: service?.name || "",
+      technicianId: appointment.technicianId,
+      technicianName: technician?.name || "",
+      tipTechnicianId: Number(form.tipTechnicianId),
+      tipTechnicianName: tipTechnician?.name || "",
+      serviceTotal: parseMoney(form.serviceTotal),
+      discount: parseMoney(form.discount),
+      cashServicePaid: parseMoney(form.cashServicePaid),
+      cardServicePaid: parseMoney(form.cardServicePaid),
+      cashTip: parseMoney(form.cashTip),
+      cardTip: parseMoney(form.cardTip),
+      totals,
+      paidAt,
+    };
+
+    setCheckoutRecords((currentRecords) => [
+      ...currentRecords,
+      checkoutRecord,
+    ]);
+    handleUpdateAppointmentStatus(appointment.id, "paid");
+    handleClearCheckout();
   }
 
   function handleFindAppointment() {
@@ -987,6 +1622,10 @@ function App() {
     return total + (service?.price || 0);
   }, 0);
 
+  const readyCheckoutAppointments = appointmentList.filter(
+    (appointment) => appointment.status === "ready_for_checkout"
+  );
+
   return (
     <div className="clay-app relative min-h-screen overflow-hidden text-[var(--clay-text)]">
       <span className="clay-blob left-[-6rem] top-20 h-72 w-72 bg-pink-300/35" />
@@ -1182,6 +1821,19 @@ function App() {
           />
         )}
 
+        {activeTab === "checkout" && (
+          <CheckoutPanel
+            readyAppointments={readyCheckoutAppointments}
+            selectedCheckoutAppointmentId={selectedCheckoutAppointmentId}
+            checkoutForm={checkoutForm}
+            setCheckoutForm={setCheckoutForm}
+            checkoutRecords={checkoutRecords}
+            onOpenCheckout={handleOpenCheckout}
+            onClearCheckout={handleClearCheckout}
+            onMarkPaid={handleMarkAppointmentPaid}
+          />
+        )}
+
         {activeTab === "money" && <MoneyPreview lineItems={ticketLineItems} />}
       </main>
 
@@ -1196,6 +1848,7 @@ function App() {
       <AppointmentDetailsDrawer
         appointment={selectedAppointment}
         onClose={() => setSelectedAppointmentId(null)}
+        onUpdateStatus={handleUpdateAppointmentStatus}
       />
     </div>
   );

@@ -26,6 +26,8 @@ export function ClayButton({
       "clay-button bg-gradient-to-br from-[#38BDF8] to-[#0EA5E9] text-white hover:shadow-[14px_14px_28px_rgba(14,165,233,0.22)]",
     emerald:
       "clay-button bg-gradient-to-br from-[#34D399] to-[#10B981] text-white hover:shadow-[14px_14px_28px_rgba(16,185,129,0.22)]",
+    paid:
+      "clay-button bg-gradient-to-br from-[#065F46] to-[#10B981] text-white hover:shadow-[14px_14px_28px_rgba(16,185,129,0.24)]",
     amber:
       "clay-button bg-gradient-to-br from-[#FBBF24] to-[#F59E0B] text-white hover:shadow-[14px_14px_28px_rgba(245,158,11,0.22)]",
     soft:
