@@ -48,7 +48,40 @@ const workspaceTabs = [
   { id: "service-ticket", label: "Service Ticket", icon: ReceiptText },
   { id: "checkout", label: "Checkout", icon: CreditCard },
   { id: "money", label: "Money", icon: WalletCards },
+  { id: "reports", label: "Reports", icon: ClipboardList },
+  { id: "my-schedule", label: "My Schedule", icon: CalendarDays },
+  { id: "my-tickets", label: "My Tickets", icon: ReceiptText },
+  { id: "my-payout", label: "My Payout", icon: WalletCards },
 ];
+
+const roleOptions = [
+  { id: "owner", label: "Owner" },
+  { id: "front_desk", label: "Front Desk" },
+  { id: "technician", label: "Technician" },
+  { id: "kiosk", label: "Kiosk" },
+];
+
+const workspaceTabsByRole = {
+  owner: [
+    "schedule",
+    "check-in",
+    "service-ticket",
+    "checkout",
+    "money",
+    "reports",
+  ],
+  front_desk: ["schedule", "check-in", "service-ticket", "checkout"],
+  technician: ["my-schedule", "my-tickets", "my-payout"],
+  kiosk: [],
+};
+
+function getTabsForRole(role) {
+  const tabIds = workspaceTabsByRole[role] || workspaceTabsByRole.owner;
+
+  return tabIds
+    .map((tabId) => workspaceTabs.find((tab) => tab.id === tabId))
+    .filter(Boolean);
+}
 
 function getCustomer(customerId) {
   return customers.find((customer) => customer.id === customerId);
@@ -190,15 +223,40 @@ function StatCard({ label, value, icon: Icon, accent }) {
   );
 }
 
-function WorkspaceTabs({ activeTab, onTabChange }) {
+function RoleSwitcher({ currentRole, onRoleChange }) {
+  return (
+    <div className="clay-pressed grid gap-1 rounded-[28px] p-1 sm:grid-cols-4">
+      {roleOptions.map((role) => {
+        const isActive = currentRole === role.id;
+
+        return (
+          <button
+            key={role.id}
+            type="button"
+            onClick={() => onRoleChange(role.id)}
+            className={`clay-focus rounded-[22px] px-3 py-2 text-sm font-extrabold transition active:scale-95 ${
+              isActive
+                ? "bg-gradient-to-br from-[#8B5CF6] to-[#7C3AED] text-white shadow-[8px_8px_18px_rgba(124,58,237,0.22)]"
+                : "text-[var(--clay-muted)] hover:bg-white/60 hover:text-[var(--clay-text)]"
+            }`}
+          >
+            {role.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function WorkspaceTabs({ tabs, activeTab, onTabChange }) {
   return (
     <section className="clay-card rounded-[32px] p-2">
       <div
-        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))]"
         role="tablist"
         aria-label="Workspace tabs"
       >
-        {workspaceTabs.map((tab) => {
+        {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
 
@@ -998,6 +1056,276 @@ function CheckoutPanel({
   );
 }
 
+function TechnicianSelector({ selectedTechnicianId, onTechnicianChange }) {
+  return (
+    <section className="clay-card rounded-[32px] p-5">
+      <div className="grid gap-4 md:grid-cols-[1fr_20rem] md:items-end">
+        <div>
+          <p className="text-sm font-extrabold text-[var(--clay-accent)]">
+            Technician Mode
+          </p>
+          <h2 className="mt-1 text-2xl font-black text-[var(--clay-text)]">
+            Personal workspace
+          </h2>
+          <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+            Select a technician to view only their schedule, ticket entries, and
+            payout.
+          </p>
+        </div>
+
+        <ClayField label="Technician">
+          <select
+            value={selectedTechnicianId}
+            onChange={(event) => onTechnicianChange(Number(event.target.value))}
+            className="clay-input clay-focus text-sm font-bold"
+          >
+            {technicians.map((technician) => (
+              <option key={technician.id} value={technician.id}>
+                {technician.name}
+              </option>
+            ))}
+          </select>
+        </ClayField>
+      </div>
+    </section>
+  );
+}
+
+function TechnicianSchedule({ appointments, technician }) {
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="Technician"
+        title="My Schedule"
+        description={`Appointments assigned to ${technician?.name || "this technician"}.`}
+        icon={CalendarDays}
+        iconTone="violet"
+      />
+
+      {appointments.length === 0 ? (
+        <div className="clay-pressed rounded-[32px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+          No appointments assigned.
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {appointments.map((appointment) => {
+            const customer = appointment.customerId
+              ? getCustomer(appointment.customerId)
+              : null;
+            const service = getService(appointment.serviceId);
+            const displayName =
+              customer?.name || appointment.walkInName || "Walk-in Customer";
+
+            return (
+              <article
+                key={appointment.id}
+                className="clay-card rounded-[32px] bg-white/72 p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-black text-[var(--clay-text)]">
+                      {displayName}
+                    </h3>
+                    <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+                      {service?.name}
+                    </p>
+                    <p className="mt-2 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                      <Clock className="h-4 w-4 text-[var(--clay-accent)]" />
+                      {appointment.startTime} - {appointment.endTime}
+                    </p>
+                  </div>
+
+                  <ClayStatusBadge tone={getStatusTone(appointment.status)}>
+                    {formatStatus(appointment.status)}
+                  </ClayStatusBadge>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TechnicianTickets({ lineItems, technician }) {
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="Technician"
+        title="My Tickets"
+        description={`Ticket line items assigned to ${technician?.name || "this technician"}.`}
+        icon={ReceiptText}
+        iconTone="pink"
+      />
+
+      {lineItems.length === 0 ? (
+        <div className="clay-pressed rounded-[32px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+          No ticket line items assigned.
+        </div>
+      ) : (
+        <div className="clay-pressed overflow-x-auto rounded-[32px]">
+          <div className="grid min-w-[720px] grid-cols-[1.3fr_0.8fr_0.6fr_1fr] rounded-t-[32px] bg-gradient-to-r from-violet-500 to-pink-500 px-4 py-3 text-sm font-extrabold text-white">
+            <span>Service</span>
+            <span>Category</span>
+            <span>Amount</span>
+            <span>Note</span>
+          </div>
+
+          {lineItems.map((item) => (
+            <div
+              key={item.id}
+              className="grid min-w-[720px] grid-cols-[1.3fr_0.8fr_0.6fr_1fr] border-b border-white/70 bg-white/58 px-4 py-3 text-sm font-bold text-[var(--clay-muted)] last:border-b-0"
+            >
+              <span className="font-black text-[var(--clay-text)]">
+                {item.serviceName}
+              </span>
+              <span>{item.category}</span>
+              <span>{formatMoney(item.finalAmount)}</span>
+              <span>{item.note || "None"}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TechnicianPayout({ checkoutRecords, technician }) {
+  const technicianId = technician?.id;
+  const serviceRecords = checkoutRecords.filter(
+    (record) => record.technicianId === technicianId
+  );
+  const tipRecords = checkoutRecords.filter(
+    (record) => record.tipTechnicianId === technicianId
+  );
+
+  const serviceTotal = serviceRecords.reduce(
+    (total, record) => total + parseMoney(record.serviceTotal),
+    0
+  );
+  const commissionTotal = serviceRecords.reduce(
+    (total, record) => total + parseMoney(record.totals?.technicianCommission),
+    0
+  );
+  const cashTips = tipRecords.reduce(
+    (total, record) => total + parseMoney(record.cashTip),
+    0
+  );
+  const cardTips = tipRecords.reduce(
+    (total, record) => total + parseMoney(record.cardTip),
+    0
+  );
+  const checkPayable = commissionTotal + cardTips;
+
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="Technician"
+        title="My Payout"
+        description={`Only payout information for ${technician?.name || "this technician"} is shown.`}
+        icon={WalletCards}
+        iconTone="emerald"
+      />
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <CheckoutSummaryItem
+          label="My Service Total"
+          value={formatMoney(serviceTotal)}
+          tone="sky"
+        />
+        <CheckoutSummaryItem
+          label="My Commission"
+          value={formatMoney(commissionTotal)}
+          tone="emerald"
+        />
+        <CheckoutSummaryItem
+          label="Cash Tips Kept"
+          value={formatMoney(cashTips)}
+          tone="amber"
+        />
+        <CheckoutSummaryItem
+          label="Card Tips Payable"
+          value={formatMoney(cardTips)}
+          tone="violet"
+        />
+        <CheckoutSummaryItem
+          label="Check Payable"
+          value={formatMoney(checkPayable)}
+          tone="emerald"
+        />
+      </div>
+    </section>
+  );
+}
+
+function ReportsPanel({ appointmentList, checkoutRecords, walkIns }) {
+  const paidAppointments = appointmentList.filter(
+    (appointment) => appointment.status === "paid"
+  );
+  const readyForCheckout = appointmentList.filter(
+    (appointment) => appointment.status === "ready_for_checkout"
+  );
+  const grossCollected = checkoutRecords.reduce(
+    (total, record) => total + parseMoney(record.serviceTotal),
+    0
+  );
+  const ownerNet = checkoutRecords.reduce(
+    (total, record) => total + parseMoney(record.totals?.netOwnerShare),
+    0
+  );
+  const technicianPayable = checkoutRecords.reduce(
+    (total, record) =>
+      total + parseMoney(record.totals?.totalTechnicianCheckPayable),
+    0
+  );
+
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="Owner"
+        title="Reports"
+        description="Demo owner report for checkout activity and operational counts."
+        icon={ClipboardList}
+        iconTone="violet"
+      />
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <CheckoutSummaryItem
+          label="Paid Appointments"
+          value={paidAppointments.length}
+          tone="emerald"
+        />
+        <CheckoutSummaryItem
+          label="Ready Checkout"
+          value={readyForCheckout.length}
+          tone="amber"
+        />
+        <CheckoutSummaryItem
+          label="Walk-ins Waiting"
+          value={walkIns.length}
+          tone="sky"
+        />
+        <CheckoutSummaryItem
+          label="Gross Collected"
+          value={formatMoney(grossCollected)}
+          tone="pink"
+        />
+        <CheckoutSummaryItem
+          label="Owner Net"
+          value={formatMoney(ownerNet)}
+          tone="violet"
+        />
+      </div>
+
+      <div className="mt-5 rounded-[28px] bg-emerald-100/60 p-4 text-sm font-extrabold text-emerald-700">
+        Technician check payable across paid checkout records:{" "}
+        {formatMoney(technicianPayable)}
+      </div>
+    </section>
+  );
+}
+
 function getStatusActions(status) {
   const actions = {
     booked: [
@@ -1248,6 +1576,14 @@ function App() {
     "glamlab-checkout-records",
     []
   );
+  const [currentRole, setCurrentRole] = useLocalStorage(
+    "glamlab-current-role",
+    "owner"
+  );
+  const [selectedTechnicianId, setSelectedTechnicianId] = useLocalStorage(
+    "glamlab-selected-technician-id",
+    technicians[0]?.id || 1
+  );
   const [activeTab, setActiveTab] = useState("schedule");
   const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState(null);
@@ -1265,6 +1601,11 @@ function App() {
   const selectedAppointment = appointmentList.find(
     (appointment) => appointment.id === selectedAppointmentId
   );
+  const visibleTabs = getTabsForRole(currentRole);
+  const effectiveActiveTab = visibleTabs.some((tab) => tab.id === activeTab)
+    ? activeTab
+    : visibleTabs[0]?.id;
+  const selectedTechnician = getTechnician(Number(selectedTechnicianId));
 
   function getCurrentTime() {
     return new Date().toLocaleTimeString([], {
@@ -1278,6 +1619,16 @@ function App() {
       ...currentAppointments,
       newAppointment,
     ]);
+  }
+
+  function handleRoleChange(nextRole) {
+    const nextTabs = getTabsForRole(nextRole);
+
+    setCurrentRole(nextRole);
+    setActiveTab(nextTabs[0]?.id || "check-in");
+    setSelectedAppointmentId(null);
+    setIsAppointmentModalOpen(false);
+    handleClearCheckout();
   }
 
   function handleUpdateAppointmentStatus(appointmentId, nextStatus) {
@@ -1625,6 +1976,120 @@ function App() {
   const readyCheckoutAppointments = appointmentList.filter(
     (appointment) => appointment.status === "ready_for_checkout"
   );
+  const technicianAppointments = appointmentList.filter(
+    (appointment) => appointment.technicianId === Number(selectedTechnicianId)
+  );
+  const technicianTicketLineItems = ticketLineItems.filter(
+    (item) => item.technicianId === Number(selectedTechnicianId)
+  );
+  const summaryCardsByRole = {
+    owner: [
+      {
+        label: "Today’s Appointments",
+        value: appointmentList.length,
+        icon: CalendarDays,
+        accent: "sky",
+      },
+      {
+        label: "Expected Revenue",
+        value: `$${expectedRevenue}`,
+        icon: DollarSign,
+        accent: "emerald",
+      },
+      {
+        label: "Checked In",
+        value: checkedInCount,
+        icon: CheckCircle2,
+        accent: "emerald",
+      },
+      {
+        label: "In Service",
+        value: inServiceCount,
+        icon: Scissors,
+        accent: "violet",
+      },
+      {
+        label: "Walk-ins Waiting",
+        value: walkIns.length,
+        icon: Users,
+        accent: "amber",
+      },
+    ],
+    front_desk: [
+      {
+        label: "Today’s Appointments",
+        value: appointmentList.length,
+        icon: CalendarDays,
+        accent: "sky",
+      },
+      {
+        label: "Checked In",
+        value: checkedInCount,
+        icon: CheckCircle2,
+        accent: "emerald",
+      },
+      {
+        label: "In Service",
+        value: inServiceCount,
+        icon: Scissors,
+        accent: "violet",
+      },
+      {
+        label: "Ready Checkout",
+        value: readyCheckoutAppointments.length,
+        icon: CreditCard,
+        accent: "amber",
+      },
+      {
+        label: "Walk-ins Waiting",
+        value: walkIns.length,
+        icon: Users,
+        accent: "amber",
+      },
+    ],
+    technician: [
+      {
+        label: "My Appointments",
+        value: technicianAppointments.length,
+        icon: CalendarDays,
+        accent: "violet",
+      },
+      {
+        label: "My Checked In",
+        value: technicianAppointments.filter(
+          (appointment) => appointment.status === "checked_in"
+        ).length,
+        icon: CheckCircle2,
+        accent: "emerald",
+      },
+      {
+        label: "My In Service",
+        value: technicianAppointments.filter(
+          (appointment) => appointment.status === "in_service"
+        ).length,
+        icon: Scissors,
+        accent: "sky",
+      },
+      {
+        label: "My Tickets",
+        value: technicianTicketLineItems.length,
+        icon: ReceiptText,
+        accent: "pink",
+      },
+      {
+        label: "My Paid Jobs",
+        value: checkoutRecords.filter(
+          (record) => record.technicianId === Number(selectedTechnicianId)
+        ).length,
+        icon: WalletCards,
+        accent: "emerald",
+      },
+    ],
+  };
+  const summaryCards = summaryCardsByRole[currentRole] || summaryCardsByRole.owner;
+  const canCreateAppointments =
+    currentRole === "owner" || currentRole === "front_desk";
+  const canResetDemoData = currentRole === "owner";
 
   return (
     <div className="clay-app relative min-h-screen overflow-hidden text-[var(--clay-text)]">
@@ -1648,70 +2113,92 @@ function App() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <ClayButton
-              type="button"
-              variant="soft"
-              onClick={handleResetDemoData}
-              className="min-h-11 px-4"
-            >
-              Reset Demo
-            </ClayButton>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <RoleSwitcher
+              currentRole={currentRole}
+              onRoleChange={handleRoleChange}
+            />
 
-            <ClayButton
-              type="button"
-              variant="primary"
-              onClick={() => setIsAppointmentModalOpen(true)}
-              className="min-h-11 px-4"
-            >
-              <Plus className="h-4 w-4" />
-              New Appointment
-            </ClayButton>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              {canResetDemoData && (
+                <ClayButton
+                  type="button"
+                  variant="soft"
+                  onClick={handleResetDemoData}
+                  className="min-h-11 px-4"
+                >
+                  Reset Demo
+                </ClayButton>
+              )}
+
+              {canCreateAppointments && (
+                <ClayButton
+                  type="button"
+                  variant="primary"
+                  onClick={() => setIsAppointmentModalOpen(true)}
+                  className="min-h-11 px-4"
+                >
+                  <Plus className="h-4 w-4" />
+                  New Appointment
+                </ClayButton>
+              )}
+            </div>
           </div>
         </div>
       </header>
 
       <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-6 py-6">
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <StatCard
-            label="Today’s Appointments"
-            value={appointmentList.length}
-            icon={CalendarDays}
-            accent="sky"
-          />
+        {currentRole === "kiosk" ? (
+          <section className="mx-auto max-w-3xl py-8">
+            <div className="mb-6 text-center">
+              <h2 className="text-4xl font-black text-[var(--clay-text)]">
+                Welcome to GlamLab
+              </h2>
+              <p className="mt-2 text-base font-bold text-[var(--clay-muted)]">
+                Check in for your appointment or join the walk-in queue.
+              </p>
+            </div>
 
-          <StatCard
-            label="Expected Revenue"
-            value={`$${expectedRevenue}`}
-            icon={DollarSign}
-            accent="emerald"
-          />
+            <CheckInKiosk
+              phoneInput={phoneInput}
+              setPhoneInput={setPhoneInput}
+              matchedAppointments={matchedAppointments}
+              searchMessage={searchMessage}
+              onFindAppointment={handleFindAppointment}
+              onCustomerCheckIn={handleCustomerCheckIn}
+              onJoinWalkInQueue={handleJoinWalkInQueue}
+            />
+          </section>
+        ) : (
+          <>
+            {currentRole === "technician" && (
+              <TechnicianSelector
+                selectedTechnicianId={selectedTechnicianId}
+                onTechnicianChange={setSelectedTechnicianId}
+              />
+            )}
 
-          <StatCard
-            label="Checked In"
-            value={checkedInCount}
-            icon={CheckCircle2}
-            accent="emerald"
-          />
+            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {summaryCards.map((card) => (
+                <StatCard
+                  key={card.label}
+                  label={card.label}
+                  value={card.value}
+                  icon={card.icon}
+                  accent={card.accent}
+                />
+              ))}
+            </section>
 
-          <StatCard
-            label="In Service"
-            value={inServiceCount}
-            icon={Scissors}
-            accent="violet"
-          />
+            <WorkspaceTabs
+              tabs={visibleTabs}
+              activeTab={effectiveActiveTab}
+              onTabChange={setActiveTab}
+            />
+          </>
+        )}
 
-          <StatCard
-            label="Walk-ins Waiting"
-            value={walkIns.length}
-            icon={Users}
-            accent="amber"
-          />
-        </section>
-
-        <WorkspaceTabs activeTab={activeTab} onTabChange={setActiveTab} />
-
-        {activeTab === "schedule" && (
+        {currentRole !== "kiosk" && effectiveActiveTab === "schedule" && (
           <section className="clay-card rounded-[40px] p-6">
             <ClaySectionHeader
               eyebrow="Schedule"
@@ -1789,7 +2276,7 @@ function App() {
           </section>
         )}
 
-        {activeTab === "check-in" && (
+        {currentRole !== "kiosk" && effectiveActiveTab === "check-in" && (
           <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
             <CheckInKiosk
               phoneInput={phoneInput}
@@ -1812,7 +2299,7 @@ function App() {
           </section>
         )}
 
-        {activeTab === "service-ticket" && (
+        {currentRole !== "kiosk" && effectiveActiveTab === "service-ticket" && (
           <ServiceTicketBuilder
             lineItems={ticketLineItems}
             setLineItems={setTicketLineItems}
@@ -1821,7 +2308,7 @@ function App() {
           />
         )}
 
-        {activeTab === "checkout" && (
+        {currentRole !== "kiosk" && effectiveActiveTab === "checkout" && (
           <CheckoutPanel
             readyAppointments={readyCheckoutAppointments}
             selectedCheckoutAppointmentId={selectedCheckoutAppointmentId}
@@ -1834,16 +2321,50 @@ function App() {
           />
         )}
 
-        {activeTab === "money" && <MoneyPreview lineItems={ticketLineItems} />}
+        {currentRole === "technician" &&
+          effectiveActiveTab === "my-schedule" && (
+            <TechnicianSchedule
+              appointments={technicianAppointments}
+              technician={selectedTechnician}
+            />
+          )}
+
+        {currentRole === "technician" && effectiveActiveTab === "my-tickets" && (
+          <TechnicianTickets
+            lineItems={technicianTicketLineItems}
+            technician={selectedTechnician}
+          />
+        )}
+
+        {currentRole === "technician" && effectiveActiveTab === "my-payout" && (
+          <TechnicianPayout
+            checkoutRecords={checkoutRecords}
+            technician={selectedTechnician}
+          />
+        )}
+
+        {currentRole === "owner" && effectiveActiveTab === "money" && (
+          <MoneyPreview lineItems={ticketLineItems} />
+        )}
+
+        {currentRole === "owner" && effectiveActiveTab === "reports" && (
+          <ReportsPanel
+            appointmentList={appointmentList}
+            checkoutRecords={checkoutRecords}
+            walkIns={walkIns}
+          />
+        )}
       </main>
 
-      <AppointmentModal
-        isOpen={isAppointmentModalOpen}
-        onClose={() => setIsAppointmentModalOpen(false)}
-        onCreateAppointment={handleCreateAppointment}
-        timeSlots={timeSlots}
-        existingAppointments={appointmentList}
-      />
+      {canCreateAppointments && (
+        <AppointmentModal
+          isOpen={isAppointmentModalOpen}
+          onClose={() => setIsAppointmentModalOpen(false)}
+          onCreateAppointment={handleCreateAppointment}
+          timeSlots={timeSlots}
+          existingAppointments={appointmentList}
+        />
+      )}
 
       <AppointmentDetailsDrawer
         appointment={selectedAppointment}
