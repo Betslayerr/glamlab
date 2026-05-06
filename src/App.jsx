@@ -265,6 +265,161 @@ function getMostFrequentTechnicianId(appointments) {
   })[0]?.[0];
 }
 
+function getAppointmentServiceValue(appointment) {
+  return parseMoney(getService(appointment.serviceId)?.price);
+}
+
+function getCheckoutTechnicianCommission(record) {
+  if (record.totals && "technicianCommission" in record.totals) {
+    return parseMoney(record.totals.technicianCommission);
+  }
+
+  return roundMoney(parseMoney(record.serviceTotal) * 0.6);
+}
+
+function getCheckoutOwnerNetShare(record) {
+  if (record.totals && "netOwnerShare" in record.totals) {
+    return parseMoney(record.totals.netOwnerShare);
+  }
+
+  return roundMoney(
+    parseMoney(record.serviceTotal) * 0.4 - parseMoney(record.discount)
+  );
+}
+
+function calculateDailyCloseout({
+  appointmentList,
+  checkoutRecords,
+  giftCardTransactions,
+}) {
+  const paidAppointments = appointmentList.filter(
+    (appointment) => appointment.status === "paid"
+  );
+  const unpaidAppointments = appointmentList.filter(
+    (appointment) =>
+      appointment.status !== "paid" && appointment.status !== "cancelled"
+  );
+  const completedNotPaidAppointments = appointmentList.filter(
+    (appointment) => appointment.status === "completed"
+  );
+  const readyForCheckoutAppointments = appointmentList.filter(
+    (appointment) => appointment.status === "ready_for_checkout"
+  );
+  const attentionAppointments = appointmentList.filter((appointment) =>
+    ["completed", "ready_for_checkout"].includes(appointment.status)
+  );
+  const hasCheckoutRecords = checkoutRecords.length > 0;
+  const fallbackPaidServiceValue = paidAppointments.reduce(
+    (total, appointment) => total + getAppointmentServiceValue(appointment),
+    0
+  );
+  const checkoutServiceTotal = checkoutRecords.reduce(
+    (total, record) => total + parseMoney(record.serviceTotal),
+    0
+  );
+  const grossServiceRevenue = hasCheckoutRecords
+    ? checkoutServiceTotal
+    : fallbackPaidServiceValue;
+  const cashServiceCollected = checkoutRecords.reduce(
+    (total, record) => total + parseMoney(record.cashServicePaid),
+    0
+  );
+  const cardServiceCollected = checkoutRecords.reduce(
+    (total, record) => total + parseMoney(record.cardServicePaid),
+    0
+  );
+  const cashTipsRecorded = checkoutRecords.reduce(
+    (total, record) => total + parseMoney(record.cashTip),
+    0
+  );
+  const cardTipsPayable = checkoutRecords.reduce(
+    (total, record) => total + parseMoney(record.cardTip),
+    0
+  );
+  const technicianCommissionPayable = hasCheckoutRecords
+    ? checkoutRecords.reduce(
+        (total, record) => total + getCheckoutTechnicianCommission(record),
+        0
+      )
+    : roundMoney(fallbackPaidServiceValue * 0.6);
+  const estimatedOwnerNetShare = hasCheckoutRecords
+    ? checkoutRecords.reduce(
+        (total, record) => total + getCheckoutOwnerNetShare(record),
+        0
+      )
+    : roundMoney(fallbackPaidServiceValue * 0.4);
+  const giftCardCreatedAmount = giftCardTransactions
+    .filter((transaction) => transaction.type === "create")
+    .reduce((total, transaction) => total + parseMoney(transaction.amount), 0);
+  const giftCardRedeemedAmount = giftCardTransactions
+    .filter((transaction) => transaction.type === "redeem")
+    .reduce((total, transaction) => total + parseMoney(transaction.amount), 0);
+
+  return {
+    totalAppointments: appointmentList.length,
+    paidAppointments: paidAppointments.length,
+    unpaidAppointments: unpaidAppointments.length,
+    completedNotPaidAppointments: completedNotPaidAppointments.length,
+    readyForCheckoutAppointments: readyForCheckoutAppointments.length,
+    grossServiceRevenue: roundMoney(grossServiceRevenue),
+    cashServiceCollected: roundMoney(cashServiceCollected),
+    cardServiceCollected: roundMoney(cardServiceCollected),
+    cashTipsRecorded: roundMoney(cashTipsRecorded),
+    cardTipsPayable: roundMoney(cardTipsPayable),
+    technicianCommissionPayable: roundMoney(technicianCommissionPayable),
+    estimatedOwnerNetShare: roundMoney(estimatedOwnerNetShare),
+    giftCardCreatedAmount: roundMoney(giftCardCreatedAmount),
+    giftCardRedeemedAmount: roundMoney(giftCardRedeemedAmount),
+    attentionAppointments,
+    sourceLabel: hasCheckoutRecords
+      ? "Using checkout records"
+      : "Using appointment price fallback",
+  };
+}
+
+function buildCloseoutSummaryText(closeout) {
+  const attentionLines =
+    closeout.attentionAppointments.length === 0
+      ? "None"
+      : closeout.attentionAppointments
+          .map((appointment) => {
+            const customer = appointment.customerId
+              ? getCustomer(appointment.customerId)
+              : null;
+            const service = getService(appointment.serviceId);
+
+            return `- ${
+              customer?.name || appointment.walkInName || "Walk-in Customer"
+            }: ${service?.name || "Service"} at ${appointment.startTime} (${formatStatus(
+              appointment.status
+            )})`;
+          })
+          .join("\n");
+
+  return [
+    "GlamLab Daily Closeout",
+    closeout.sourceLabel,
+    `Total appointments: ${closeout.totalAppointments}`,
+    `Paid appointments: ${closeout.paidAppointments}`,
+    `Unpaid appointments: ${closeout.unpaidAppointments}`,
+    `Completed not paid: ${closeout.completedNotPaidAppointments}`,
+    `Ready for checkout: ${closeout.readyForCheckoutAppointments}`,
+    `Gross service revenue: ${formatMoney(closeout.grossServiceRevenue)}`,
+    `Cash service collected: ${formatMoney(closeout.cashServiceCollected)}`,
+    `Card service collected: ${formatMoney(closeout.cardServiceCollected)}`,
+    `Cash tips recorded: ${formatMoney(closeout.cashTipsRecorded)}`,
+    `Card tips payable: ${formatMoney(closeout.cardTipsPayable)}`,
+    `Technician commission payable: ${formatMoney(
+      closeout.technicianCommissionPayable
+    )}`,
+    `Estimated owner net share: ${formatMoney(closeout.estimatedOwnerNetShare)}`,
+    `Gift cards created: ${formatMoney(closeout.giftCardCreatedAmount)}`,
+    `Gift cards redeemed: ${formatMoney(closeout.giftCardRedeemedAmount)}`,
+    "Needs attention:",
+    attentionLines,
+  ].join("\n");
+}
+
 function calculateCheckoutTotals({
   serviceTotal,
   discount,
@@ -2836,7 +2991,292 @@ function TechnicianPayout({ lineItems, checkoutRecords, technician }) {
   );
 }
 
-function ReportsPanel({ appointmentList, checkoutRecords, walkIns }) {
+function DailyCloseoutPanel({
+  appointmentList,
+  checkoutRecords,
+  giftCardTransactions,
+}) {
+  const [exportMessage, setExportMessage] = useState("");
+  const closeout = calculateDailyCloseout({
+    appointmentList,
+    checkoutRecords,
+    giftCardTransactions,
+  });
+  const checklistItems = [
+    {
+      label: "All completed appointments paid?",
+      detail:
+        closeout.completedNotPaidAppointments === 0 &&
+        closeout.readyForCheckoutAppointments === 0
+          ? "Clear"
+          : "Needs review",
+      tone:
+        closeout.completedNotPaidAppointments === 0 &&
+        closeout.readyForCheckoutAppointments === 0
+          ? "emerald"
+          : "amber",
+    },
+    {
+      label: "Cash drawer reviewed?",
+      detail:
+        closeout.cashServiceCollected > 0
+          ? `${formatMoney(closeout.cashServiceCollected)} cash service`
+          : "No cash service recorded",
+      tone: closeout.cashServiceCollected > 0 ? "amber" : "muted",
+    },
+    {
+      label: "Card tips reviewed?",
+      detail:
+        closeout.cardTipsPayable > 0
+          ? `${formatMoney(closeout.cardTipsPayable)} payable`
+          : "No card tips recorded",
+      tone: closeout.cardTipsPayable > 0 ? "violet" : "muted",
+    },
+    {
+      label: "Gift card redemptions checked?",
+      detail:
+        closeout.giftCardRedeemedAmount > 0
+          ? `${formatMoney(closeout.giftCardRedeemedAmount)} redeemed`
+          : "No redemptions",
+      tone: closeout.giftCardRedeemedAmount > 0 ? "pink" : "muted",
+    },
+    {
+      label: "Technician payout reviewed?",
+      detail: `${formatMoney(closeout.technicianCommissionPayable)} commission`,
+      tone: closeout.technicianCommissionPayable > 0 ? "emerald" : "muted",
+    },
+  ];
+
+  function handleExportSummary() {
+    const summaryText = buildCloseoutSummaryText(closeout);
+
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard?.writeText
+    ) {
+      navigator.clipboard
+        .writeText(summaryText)
+        .then(() => {
+          setExportMessage("Closeout summary copied to clipboard.");
+        })
+        .catch(() => {
+          console.log(summaryText);
+          setExportMessage("Clipboard unavailable. Summary logged to console.");
+        });
+      return;
+    }
+
+    console.log(summaryText);
+    setExportMessage("Summary logged to console.");
+  }
+
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="Owner"
+        title="Daily Closeout"
+        description="End-of-day view for service collection, tips, technician payout, gift cards, and unpaid work."
+        icon={ClipboardList}
+        iconTone="emerald"
+        action={
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <ClayStatusBadge tone="emerald">
+              {closeout.sourceLabel}
+            </ClayStatusBadge>
+            <ClayButton
+              type="button"
+              variant="primary"
+              onClick={handleExportSummary}
+              className="min-h-11 px-4"
+            >
+              Export Summary
+            </ClayButton>
+          </div>
+        }
+      />
+
+      {exportMessage && (
+        <div className="mb-5 rounded-[28px] bg-emerald-100/70 px-5 py-4 text-sm font-extrabold text-emerald-700">
+          {exportMessage}
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <CheckoutSummaryItem
+          label="Appointments"
+          value={closeout.totalAppointments}
+          tone="sky"
+        />
+        <CheckoutSummaryItem
+          label="Paid"
+          value={closeout.paidAppointments}
+          tone="emerald"
+        />
+        <CheckoutSummaryItem
+          label="Unpaid"
+          value={closeout.unpaidAppointments}
+          tone="amber"
+        />
+        <CheckoutSummaryItem
+          label="Completed Not Paid"
+          value={closeout.completedNotPaidAppointments}
+          tone="pink"
+        />
+        <CheckoutSummaryItem
+          label="Ready Checkout"
+          value={closeout.readyForCheckoutAppointments}
+          tone="violet"
+        />
+      </div>
+
+      <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <CheckoutSummaryItem
+          label="Gross Service Revenue"
+          value={formatMoney(closeout.grossServiceRevenue)}
+          tone="emerald"
+        />
+        <CheckoutSummaryItem
+          label="Cash Service"
+          value={formatMoney(closeout.cashServiceCollected)}
+          tone="amber"
+        />
+        <CheckoutSummaryItem
+          label="Card Service"
+          value={formatMoney(closeout.cardServiceCollected)}
+          tone="sky"
+        />
+        <CheckoutSummaryItem
+          label="Cash Tips"
+          value={formatMoney(closeout.cashTipsRecorded)}
+          tone="amber"
+        />
+        <CheckoutSummaryItem
+          label="Card Tips Payable"
+          value={formatMoney(closeout.cardTipsPayable)}
+          tone="violet"
+        />
+        <CheckoutSummaryItem
+          label="Tech Commission"
+          value={formatMoney(closeout.technicianCommissionPayable)}
+          tone="pink"
+        />
+        <CheckoutSummaryItem
+          label="Owner Net Share"
+          value={formatMoney(closeout.estimatedOwnerNetShare)}
+          tone="emerald"
+        />
+        <CheckoutSummaryItem
+          label="Gift Card Created"
+          value={formatMoney(closeout.giftCardCreatedAmount)}
+          tone="sky"
+        />
+        <CheckoutSummaryItem
+          label="Gift Card Redeemed"
+          value={formatMoney(closeout.giftCardRedeemedAmount)}
+          tone="pink"
+        />
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
+        <div className="clay-card rounded-[32px] bg-white/72 p-5">
+          <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+            Closeout Checklist
+          </p>
+
+          <div className="space-y-3">
+            {checklistItems.map((item) => (
+              <div
+                key={item.label}
+                className="clay-pressed flex flex-col gap-3 rounded-[24px] p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p className="text-sm font-black text-[var(--clay-text)]">
+                  {item.label}
+                </p>
+                <ClayStatusBadge tone={item.tone}>
+                  {item.detail}
+                </ClayStatusBadge>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="clay-card rounded-[32px] bg-white/72 p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <p className="text-sm font-black text-[var(--clay-text)]">
+              Needs Attention
+            </p>
+            <ClayStatusBadge
+              tone={closeout.attentionAppointments.length > 0 ? "amber" : "emerald"}
+            >
+              {closeout.attentionAppointments.length} appointments
+            </ClayStatusBadge>
+          </div>
+
+          {closeout.attentionAppointments.length === 0 ? (
+            <div className="clay-pressed rounded-[28px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+              No completed or ready checkout appointments are waiting for
+              payment.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {closeout.attentionAppointments.map((appointment) => {
+                const customer = appointment.customerId
+                  ? getCustomer(appointment.customerId)
+                  : null;
+                const service = getService(appointment.serviceId);
+                const technician = getTechnician(appointment.technicianId);
+                const displayName =
+                  customer?.name ||
+                  appointment.walkInName ||
+                  "Walk-in Customer";
+
+                return (
+                  <article
+                    key={appointment.id}
+                    className="clay-pressed rounded-[28px] p-4"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <p className="font-black text-[var(--clay-text)]">
+                          {displayName}
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+                          {service?.name || "Service"} with{" "}
+                          {technician?.name || "Unassigned"}
+                        </p>
+                        <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                          <Clock className="h-4 w-4 text-[var(--clay-sky)]" />
+                          {appointment.startTime} - {appointment.endTime}
+                        </p>
+                      </div>
+
+                      <ClayStatusBadge tone={getStatusTone(appointment.status)}>
+                        {formatStatus(appointment.status)}
+                      </ClayStatusBadge>
+                    </div>
+
+                    {appointment.notes && (
+                      <p className="mt-3 rounded-[22px] bg-white/55 px-4 py-3 text-sm font-bold text-[var(--clay-muted)]">
+                        {appointment.notes}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ReportsPanel({
+  appointmentList,
+  checkoutRecords,
+  walkIns,
+  giftCardTransactions,
+}) {
   const paidAppointments = appointmentList.filter(
     (appointment) => appointment.status === "paid"
   );
@@ -2858,48 +3298,56 @@ function ReportsPanel({ appointmentList, checkoutRecords, walkIns }) {
   );
 
   return (
-    <section className="clay-card rounded-[40px] p-6">
-      <ClaySectionHeader
-        eyebrow="Owner"
-        title="Reports"
-        description="Demo owner report for checkout activity and operational counts."
-        icon={ClipboardList}
-        iconTone="violet"
+    <div className="space-y-6">
+      <DailyCloseoutPanel
+        appointmentList={appointmentList}
+        checkoutRecords={checkoutRecords}
+        giftCardTransactions={giftCardTransactions}
       />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <CheckoutSummaryItem
-          label="Paid Appointments"
-          value={paidAppointments.length}
-          tone="emerald"
+      <section className="clay-card rounded-[40px] p-6">
+        <ClaySectionHeader
+          eyebrow="Owner"
+          title="Reports"
+          description="Demo owner report for checkout activity and operational counts."
+          icon={ClipboardList}
+          iconTone="violet"
         />
-        <CheckoutSummaryItem
-          label="Ready Checkout"
-          value={readyForCheckout.length}
-          tone="amber"
-        />
-        <CheckoutSummaryItem
-          label="Walk-ins Waiting"
-          value={walkIns.length}
-          tone="sky"
-        />
-        <CheckoutSummaryItem
-          label="Gross Collected"
-          value={formatMoney(grossCollected)}
-          tone="pink"
-        />
-        <CheckoutSummaryItem
-          label="Owner Net"
-          value={formatMoney(ownerNet)}
-          tone="violet"
-        />
-      </div>
 
-      <div className="mt-5 rounded-[28px] bg-emerald-100/60 p-4 text-sm font-extrabold text-emerald-700">
-        Technician check payable across paid checkout records:{" "}
-        {formatMoney(technicianPayable)}
-      </div>
-    </section>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+          <CheckoutSummaryItem
+            label="Paid Appointments"
+            value={paidAppointments.length}
+            tone="emerald"
+          />
+          <CheckoutSummaryItem
+            label="Ready Checkout"
+            value={readyForCheckout.length}
+            tone="amber"
+          />
+          <CheckoutSummaryItem
+            label="Walk-ins Waiting"
+            value={walkIns.length}
+            tone="sky"
+          />
+          <CheckoutSummaryItem
+            label="Gross Collected"
+            value={formatMoney(grossCollected)}
+            tone="pink"
+          />
+          <CheckoutSummaryItem
+            label="Owner Net"
+            value={formatMoney(ownerNet)}
+            tone="violet"
+          />
+        </div>
+
+        <div className="mt-5 rounded-[28px] bg-emerald-100/60 p-4 text-sm font-extrabold text-emerald-700">
+          Technician check payable across paid checkout records:{" "}
+          {formatMoney(technicianPayable)}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -4055,6 +4503,7 @@ function App() {
             appointmentList={appointmentList}
             checkoutRecords={checkoutRecords}
             walkIns={walkIns}
+            giftCardTransactions={giftCardTransactions}
           />
         )}
       </main>
