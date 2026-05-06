@@ -628,6 +628,225 @@ function CheckInKiosk({
   );
 }
 
+function KioskCheckInApp({
+  phoneInput,
+  setPhoneInput,
+  matchedAppointments,
+  searchMessage,
+  successMessage,
+  onFindAppointment,
+  onCustomerCheckIn,
+  onJoinWalkInQueue,
+  onStartOver,
+}) {
+  const canJoinWalkIn =
+    searchMessage === "No appointment found for this phone number today." ||
+    searchMessage.startsWith("No customer found");
+  const showStartOver =
+    Boolean(phoneInput) ||
+    matchedAppointments.length > 0 ||
+    Boolean(searchMessage) ||
+    Boolean(successMessage);
+
+  return (
+    <section className="flex flex-1 items-center justify-center py-8">
+      <div className="w-full max-w-4xl">
+        <div className="mb-7 text-center">
+          <ClayIconOrb
+            icon={Scissors}
+            tone="pink"
+            className="mx-auto h-20 w-20 rounded-[36px]"
+            iconClassName="h-8 w-8"
+          />
+          <h1 className="mt-5 text-5xl font-black tracking-tight text-[var(--clay-text)] md:text-6xl">
+            GlamLab
+          </h1>
+          <p className="mx-auto mt-3 max-w-2xl text-xl font-extrabold text-[var(--clay-muted)]">
+            Welcome in. Check in with your phone number, or join the walk-in
+            list.
+          </p>
+        </div>
+
+        <div className="clay-card rounded-[48px] bg-white/74 p-6 shadow-[22px_22px_44px_rgba(160,150,180,0.18),-14px_-14px_28px_rgba(255,255,255,0.88)] sm:p-8 md:p-10">
+          {successMessage ? (
+            <div className="text-center">
+              <ClayIconOrb
+                icon={CheckCircle2}
+                tone="emerald"
+                className="mx-auto h-20 w-20 rounded-[36px]"
+                iconClassName="h-9 w-9"
+              />
+              <h2 className="mt-6 text-4xl font-black text-[var(--clay-text)]">
+                All set
+              </h2>
+              <p className="mx-auto mt-3 max-w-xl text-2xl font-black leading-snug text-emerald-700">
+                {successMessage}
+              </p>
+              <ClayButton
+                type="button"
+                variant="primary"
+                onClick={onStartOver}
+                className="mt-8 min-h-16 rounded-[32px] px-8 text-lg"
+              >
+                Start Over
+              </ClayButton>
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
+                <ClayField label="Phone Number">
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={phoneInput}
+                    onChange={(event) => setPhoneInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        onFindAppointment();
+                      }
+                    }}
+                    placeholder="Enter your phone number"
+                    className="clay-input clay-focus min-h-16 rounded-[32px] px-6 text-2xl font-black tracking-wide"
+                  />
+                </ClayField>
+
+                <ClayButton
+                  type="button"
+                  variant="primary"
+                  onClick={onFindAppointment}
+                  className="min-h-16 rounded-[32px] px-8 text-lg"
+                >
+                  Find Appointment
+                </ClayButton>
+              </div>
+
+              {searchMessage && !canJoinWalkIn && (
+                <div className="clay-pressed mt-5 rounded-[30px] px-5 py-4 text-center text-base font-extrabold text-[var(--clay-muted)]">
+                  {searchMessage}
+                </div>
+              )}
+
+              {matchedAppointments.length > 0 && (
+                <div className="mt-7 rounded-[40px] bg-emerald-100/50 p-5 shadow-[inset_10px_10px_22px_rgba(16,185,129,0.08),inset_-10px_-10px_22px_rgba(255,255,255,0.82)]">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-lg font-black text-emerald-700">
+                        We found your appointment
+                      </p>
+                      <p className="text-sm font-bold text-[var(--clay-muted)]">
+                        If you have more than one, choose the right service.
+                      </p>
+                    </div>
+
+                    <ClayStatusBadge tone="emerald" className="text-sm">
+                      {matchedAppointments.length} found
+                    </ClayStatusBadge>
+                  </div>
+
+                  <div className="mt-5 grid gap-4 md:grid-cols-2">
+                    {matchedAppointments.map(
+                      ({ appointment, service, technician }, index) => {
+                        const isCheckedIn =
+                          appointment.status === "checked_in";
+
+                        return (
+                          <article
+                            key={appointment.id}
+                            className="clay-card rounded-[36px] bg-white/80 p-5"
+                          >
+                            <div className="flex items-start justify-between gap-4">
+                              <div>
+                                <p className="text-sm font-extrabold text-[var(--clay-accent)]">
+                                  Appointment {index + 1}
+                                </p>
+                                <h3 className="mt-1 text-2xl font-black text-[var(--clay-text)]">
+                                  {service?.name}
+                                </h3>
+                              </div>
+
+                              <ClayStatusBadge
+                                tone={getStatusTone(appointment.status)}
+                              >
+                                {formatStatus(appointment.status)}
+                              </ClayStatusBadge>
+                            </div>
+
+                            <div className="mt-5 space-y-2 text-base font-extrabold text-[var(--clay-muted)]">
+                              <p>
+                                With{" "}
+                                <span className="text-[var(--clay-text)]">
+                                  {technician?.name}
+                                </span>
+                              </p>
+                              <p className="flex items-center gap-2">
+                                <Clock className="h-5 w-5 text-[var(--clay-sky)]" />
+                                {appointment.startTime} - {appointment.endTime}
+                              </p>
+                            </div>
+
+                            <ClayButton
+                              type="button"
+                              disabled={isCheckedIn}
+                              variant={isCheckedIn ? "soft" : "emerald"}
+                              onClick={() =>
+                                onCustomerCheckIn(appointment.id)
+                              }
+                              className="mt-6 min-h-14 w-full rounded-[30px] text-base"
+                            >
+                              {isCheckedIn
+                                ? "Already Checked In"
+                                : "Check In"}
+                            </ClayButton>
+                          </article>
+                        );
+                      }
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {canJoinWalkIn && (
+                <div className="mt-7 rounded-[40px] bg-amber-100/60 p-6 text-center shadow-[inset_10px_10px_22px_rgba(245,158,11,0.08),inset_-10px_-10px_22px_rgba(255,255,255,0.82)]">
+                  <p className="text-2xl font-black text-amber-700">
+                    We didn&apos;t find an active appointment for that phone
+                    number.
+                  </p>
+                  <p className="mx-auto mt-2 max-w-xl text-base font-bold text-[var(--clay-muted)]">
+                    You can join the walk-in list and the front desk will call
+                    you when a technician is ready.
+                  </p>
+
+                  <ClayButton
+                    type="button"
+                    variant="amber"
+                    onClick={onJoinWalkInQueue}
+                    className="mt-6 min-h-16 rounded-[32px] px-8 text-lg"
+                  >
+                    Join Walk-in Queue
+                  </ClayButton>
+                </div>
+              )}
+
+              {showStartOver && (
+                <div className="mt-6 text-center">
+                  <ClayButton
+                    type="button"
+                    variant="soft"
+                    onClick={onStartOver}
+                    className="min-h-12 rounded-[28px] px-6"
+                  >
+                    Start Over
+                  </ClayButton>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function WalkInQueue({
   walkIns,
   claimForm,
@@ -1928,6 +2147,7 @@ function App() {
   const [phoneInput, setPhoneInput] = useState("");
   const [matchedAppointments, setMatchedAppointments] = useState([]);
   const [searchMessage, setSearchMessage] = useState("");
+  const [kioskSuccessMessage, setKioskSuccessMessage] = useState("");
   const [walkIns, setWalkIns] = useLocalStorage("glamlab-walk-ins", []);
   const [ticketLineItems, setTicketLineItems] = useLocalStorage(
     "glamlab-ticket-line-items",
@@ -1994,6 +2214,7 @@ function App() {
     setSelectedAppointmentId(null);
     setIsAppointmentModalOpen(false);
     handleClearCheckout();
+    handleKioskStartOver();
   }
 
   function handleUpdateAppointmentStatus(appointmentId, nextStatus) {
@@ -2075,7 +2296,10 @@ function App() {
     setTicketLineItems([]);
     setTicketStatus("draft");
     setCheckoutRecords([]);
+    setPhoneInput("");
     setMatchedAppointments([]);
+    setSearchMessage("");
+    setKioskSuccessMessage("");
     setSelectedAppointmentId(null);
     setSelectedCheckoutAppointmentId(null);
     setCheckoutForm(getDefaultCheckoutForm(null));
@@ -2219,6 +2443,7 @@ function App() {
       "Customer checked in successfully. The calendar has been updated."
     );
     setPhoneInput("");
+    return true;
   }
 
   function handleJoinWalkInQueue() {
@@ -2229,7 +2454,7 @@ function App() {
       setSearchMessage(
         "Please enter a phone number before joining the walk-in queue."
       );
-      return;
+      return false;
     }
 
     const existingCustomer = customers.find(
@@ -2250,6 +2475,37 @@ function App() {
       "Walk-in customer added to queue. A technician can claim them when available."
     );
     setPhoneInput("");
+    return true;
+  }
+
+  function handleKioskStartOver() {
+    setPhoneInput("");
+    setMatchedAppointments([]);
+    setSearchMessage("");
+    setKioskSuccessMessage("");
+  }
+
+  function handleKioskFindAppointment() {
+    setKioskSuccessMessage("");
+    handleFindAppointment();
+  }
+
+  function handleKioskCustomerCheckIn(appointmentId) {
+    const checkedIn = handleCustomerCheckIn(appointmentId);
+
+    if (checkedIn) {
+      setKioskSuccessMessage("You’re checked in! Please have a seat.");
+    }
+  }
+
+  function handleKioskJoinWalkInQueue() {
+    const joinedQueue = handleJoinWalkInQueue();
+
+    if (joinedQueue) {
+      setKioskSuccessMessage(
+        "You’re on the walk-in list. We’ll call you soon."
+      );
+    }
   }
 
   function handleOpenClaimForm(walkIn) {
@@ -2464,6 +2720,42 @@ function App() {
     currentRole === "owner" || currentRole === "front_desk";
   const canResetDemoData = currentRole === "owner";
 
+  if (currentRole === "kiosk") {
+    return (
+      <div className="clay-app relative min-h-screen overflow-hidden text-[var(--clay-text)]">
+        <span className="clay-blob left-[-7rem] top-16 h-80 w-80 bg-pink-300/35" />
+        <span className="clay-blob right-[-6rem] top-24 h-96 w-96 bg-sky-300/35" />
+        <span className="clay-blob bottom-[-8rem] left-1/4 h-[28rem] w-[28rem] bg-violet-300/30" />
+
+        <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-5 py-5 md:px-8">
+          <div className="flex justify-end">
+            <div className="clay-glass rounded-[32px] p-2">
+              <p className="mb-2 px-2 text-xs font-extrabold text-[var(--clay-muted)]">
+                Demo role
+              </p>
+              <RoleSwitcher
+                currentRole={currentRole}
+                onRoleChange={handleRoleChange}
+              />
+            </div>
+          </div>
+
+          <KioskCheckInApp
+            phoneInput={phoneInput}
+            setPhoneInput={setPhoneInput}
+            matchedAppointments={matchedAppointments}
+            searchMessage={searchMessage}
+            successMessage={kioskSuccessMessage}
+            onFindAppointment={handleKioskFindAppointment}
+            onCustomerCheckIn={handleKioskCustomerCheckIn}
+            onJoinWalkInQueue={handleKioskJoinWalkInQueue}
+            onStartOver={handleKioskStartOver}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="clay-app relative min-h-screen overflow-hidden text-[var(--clay-text)]">
       <span className="clay-blob left-[-6rem] top-20 h-72 w-72 bg-pink-300/35" />
@@ -2521,62 +2813,37 @@ function App() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-6 py-6">
-        {currentRole === "kiosk" ? (
-          <section className="mx-auto max-w-3xl py-8">
-            <div className="mb-6 text-center">
-              <h2 className="text-4xl font-black text-[var(--clay-text)]">
-                Welcome to GlamLab
-              </h2>
-              <p className="mt-2 text-base font-bold text-[var(--clay-muted)]">
-                Check in for your appointment or join the walk-in queue.
-              </p>
-            </div>
-
-            <CheckInKiosk
-              phoneInput={phoneInput}
-              setPhoneInput={setPhoneInput}
-              matchedAppointments={matchedAppointments}
-              searchMessage={searchMessage}
-              onFindAppointment={handleFindAppointment}
-              onCustomerCheckIn={handleCustomerCheckIn}
-              onJoinWalkInQueue={handleJoinWalkInQueue}
-            />
-          </section>
-        ) : (
-          <>
-            {currentRole === "technician" && (
-              <TechnicianSelector
-                selectedTechnicianId={selectedTechnicianId}
-                onTechnicianChange={setSelectedTechnicianId}
-              />
-            )}
-
-            {currentRole === "front_desk" && (
-              <FrontDeskWorkflowBanner
-                walkInCount={walkIns.length}
-                readyCheckoutCount={readyCheckoutAppointments.length}
-              />
-            )}
-
-            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {summaryCards.map((card) => (
-                <StatCard
-                  key={card.label}
-                  label={card.label}
-                  value={card.value}
-                  icon={card.icon}
-                  accent={card.accent}
-                />
-              ))}
-            </section>
-
-            <WorkspaceTabs
-              tabs={visibleTabs}
-              activeTab={effectiveActiveTab}
-              onTabChange={setActiveTab}
-            />
-          </>
+        {currentRole === "technician" && (
+          <TechnicianSelector
+            selectedTechnicianId={selectedTechnicianId}
+            onTechnicianChange={setSelectedTechnicianId}
+          />
         )}
+
+        {currentRole === "front_desk" && (
+          <FrontDeskWorkflowBanner
+            walkInCount={walkIns.length}
+            readyCheckoutCount={readyCheckoutAppointments.length}
+          />
+        )}
+
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {summaryCards.map((card) => (
+            <StatCard
+              key={card.label}
+              label={card.label}
+              value={card.value}
+              icon={card.icon}
+              accent={card.accent}
+            />
+          ))}
+        </section>
+
+        <WorkspaceTabs
+          tabs={visibleTabs}
+          activeTab={effectiveActiveTab}
+          onTabChange={setActiveTab}
+        />
 
         {currentRole !== "kiosk" && effectiveActiveTab === "schedule" && (
           <section className="clay-card rounded-[40px] p-6">
