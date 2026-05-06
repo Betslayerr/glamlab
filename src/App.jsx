@@ -46,6 +46,7 @@ const timeSlots = [
 const workspaceTabs = [
   { id: "schedule", label: "Schedule", icon: CalendarDays },
   { id: "check-in", label: "Check-in", icon: Phone },
+  { id: "customers", label: "Customers", icon: Users },
   { id: "service-ticket", label: "Service Ticket", icon: ReceiptText },
   { id: "checkout", label: "Checkout", icon: CreditCard },
   { id: "gift-cards", label: "Gift Cards", icon: Gift },
@@ -68,6 +69,7 @@ const workspaceTabsByRole = {
   owner: [
     "schedule",
     "check-in",
+    "customers",
     "service-ticket",
     "checkout",
     "gift-cards",
@@ -77,6 +79,7 @@ const workspaceTabsByRole = {
   front_desk: [
     "schedule",
     "check-in",
+    "customers",
     "service-ticket",
     "checkout",
     "gift-cards",
@@ -213,6 +216,53 @@ function createGiftCardTransaction(giftCardId, type, amount, note) {
     note,
     createdAt: getDisplayTimestamp(),
   };
+}
+
+function getCustomerAppointments(customerId, appointmentList) {
+  return appointmentList
+    .filter((appointment) => appointment.customerId === Number(customerId))
+    .slice()
+    .sort((first, second) => {
+      const firstId = Number(first.id) || 0;
+      const secondId = Number(second.id) || 0;
+
+      if (firstId !== secondId) {
+        return secondId - firstId;
+      }
+
+      return getAppointmentSortValue(second) - getAppointmentSortValue(first);
+    });
+}
+
+function getAppointmentVisitLabel(appointment) {
+  if (!appointment) {
+    return "No visits yet";
+  }
+
+  return `${appointment.date || "Today"} • ${appointment.startTime}`;
+}
+
+function getMostFrequentTechnicianId(appointments) {
+  const technicianCounts = appointments.reduce((counts, appointment) => {
+    const technicianId = appointment.technicianId;
+
+    if (!technicianId) {
+      return counts;
+    }
+
+    return {
+      ...counts,
+      [technicianId]: (counts[technicianId] || 0) + 1,
+    };
+  }, {});
+
+  return Object.entries(technicianCounts).sort((first, second) => {
+    if (second[1] !== first[1]) {
+      return second[1] - first[1];
+    }
+
+    return Number(first[0]) - Number(second[0]);
+  })[0]?.[0];
 }
 
 function calculateCheckoutTotals({
@@ -1148,6 +1198,356 @@ function FrontDeskTicketsPanel({
         onSubmitTicket={onSubmitTicket}
       />
     </div>
+  );
+}
+
+function CustomersPanel({ appointmentList, customerProfiles, setCustomerProfiles }) {
+  const firstCustomer = customers[0];
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState(
+    firstCustomer?.id || null
+  );
+  const [noteDraft, setNoteDraft] = useState(
+    firstCustomer
+      ? customerProfiles[firstCustomer.id]?.internalNote || firstCustomer.notes || ""
+      : ""
+  );
+  const [profileMessage, setProfileMessage] = useState("");
+
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const normalizedPhoneSearch = normalizePhone(searchTerm);
+  const filteredCustomers = customers.filter((customer) => {
+    if (!normalizedSearch) {
+      return true;
+    }
+
+    return (
+      customer.name.toLowerCase().includes(normalizedSearch) ||
+      (normalizedPhoneSearch &&
+        normalizePhone(customer.phone).includes(normalizedPhoneSearch))
+    );
+  });
+  const selectedCustomer = getCustomer(selectedCustomerId) || filteredCustomers[0];
+  const selectedAppointments = selectedCustomer
+    ? getCustomerAppointments(selectedCustomer.id, appointmentList)
+    : [];
+  const latestAppointment = selectedAppointments[0];
+  const totalServiceValue = selectedAppointments.reduce((total, appointment) => {
+    const service = getService(appointment.serviceId);
+
+    return total + (service?.price || 0);
+  }, 0);
+  const profilePreferredTechnician = getTechnician(
+    selectedCustomer?.preferredTechId
+  );
+  const frequentTechnician = getTechnician(
+    Number(getMostFrequentTechnicianId(selectedAppointments))
+  );
+  const preferredTechnician = profilePreferredTechnician || frequentTechnician;
+  const mostRecentService =
+    (latestAppointment && getService(latestAppointment.serviceId)?.name) ||
+    getService(selectedCustomer?.lastServiceId)?.name ||
+    "None yet";
+
+  function getSavedInternalNote(customer) {
+    if (!customer) {
+      return "";
+    }
+
+    return customerProfiles[customer.id]?.internalNote || customer.notes || "";
+  }
+
+  function handleSelectCustomer(customerId) {
+    const nextCustomer = getCustomer(customerId);
+
+    setSelectedCustomerId(customerId);
+    setNoteDraft(getSavedInternalNote(nextCustomer));
+    setProfileMessage("");
+  }
+
+  function handleSaveCustomerNotes() {
+    if (!selectedCustomer) {
+      return;
+    }
+
+    setCustomerProfiles((currentProfiles) => ({
+      ...currentProfiles,
+      [selectedCustomer.id]: {
+        ...currentProfiles[selectedCustomer.id],
+        internalNote: noteDraft,
+        updatedAt: getDisplayTimestamp(),
+      },
+    }));
+    setProfileMessage(`Notes saved for ${selectedCustomer.name}.`);
+  }
+
+  return (
+    <section className="clay-card rounded-[40px] p-6">
+      <ClaySectionHeader
+        eyebrow="CRM"
+        title="Customers"
+        description="Search customer profiles, review preferences, appointment history, service notes, and visit value."
+        icon={Users}
+        iconTone="sky"
+        action={
+          <ClayStatusBadge tone="sky">
+            {customers.length} profiles
+          </ClayStatusBadge>
+        }
+      />
+
+      {profileMessage && (
+        <div className="mb-5 rounded-[28px] bg-emerald-100/70 px-5 py-4 text-sm font-extrabold text-emerald-700">
+          {profileMessage}
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
+        <div className="space-y-5">
+          <div className="clay-card rounded-[32px] bg-white/72 p-5">
+            <ClayField label="Search Customers">
+              <input
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search by name or phone"
+                className="clay-input clay-focus text-sm font-bold"
+              />
+            </ClayField>
+          </div>
+
+          <div className="clay-card rounded-[32px] bg-white/72 p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <p className="text-sm font-black text-[var(--clay-text)]">
+                Customer List
+              </p>
+              <ClayStatusBadge tone="violet">
+                {filteredCustomers.length} shown
+              </ClayStatusBadge>
+            </div>
+
+            {filteredCustomers.length === 0 ? (
+              <div className="clay-pressed rounded-[28px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+                No customers match that search.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredCustomers.map((customer) => {
+                  const customerAppointments = getCustomerAppointments(
+                    customer.id,
+                    appointmentList
+                  );
+                  const latestVisit = customerAppointments[0];
+                  const isSelected = customer.id === selectedCustomer?.id;
+
+                  return (
+                    <article
+                      key={customer.id}
+                      className={`clay-card rounded-[28px] bg-white/72 p-4 transition ${
+                        isSelected ? "ring-4 ring-sky-200/75" : ""
+                      }`}
+                    >
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                          <p className="font-black text-[var(--clay-text)]">
+                            {customer.name}
+                          </p>
+                          <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                            <Phone className="h-4 w-4 text-[var(--clay-sky)]" />
+                            {customer.phone}
+                          </p>
+                          <p className="mt-1 text-xs font-extrabold text-[var(--clay-muted)]">
+                            Last visit: {getAppointmentVisitLabel(latestVisit)}
+                          </p>
+                        </div>
+
+                        <ClayStatusBadge tone="sky">
+                          {customerAppointments.length} visits
+                        </ClayStatusBadge>
+                      </div>
+
+                      <ClayButton
+                        type="button"
+                        variant={isSelected ? "sky" : "soft"}
+                        onClick={() => handleSelectCustomer(customer.id)}
+                        className="mt-4 min-h-10 px-4"
+                      >
+                        {isSelected ? "Selected" : "Select"}
+                      </ClayButton>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          {!selectedCustomer ? (
+            <div className="clay-pressed flex min-h-[24rem] items-center justify-center rounded-[40px] p-8 text-center">
+              <div>
+                <ClayIconOrb
+                  icon={UserRound}
+                  tone="sky"
+                  className="mx-auto h-16 w-16 rounded-[32px]"
+                />
+                <p className="mt-4 text-lg font-black text-[var(--clay-text)]">
+                  Select a customer
+                </p>
+                <p className="mt-2 text-sm font-bold text-[var(--clay-muted)]">
+                  Profile details, notes, summary, and history will appear here.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="text-sm font-extrabold text-[var(--clay-accent)]">
+                      Customer Profile
+                    </p>
+                    <h3 className="mt-1 text-3xl font-black text-[var(--clay-text)]">
+                      {selectedCustomer.name}
+                    </h3>
+                    <p className="mt-1 flex items-center gap-2 text-sm font-bold text-[var(--clay-muted)]">
+                      <Phone className="h-4 w-4 text-[var(--clay-sky)]" />
+                      {selectedCustomer.phone}
+                    </p>
+                  </div>
+
+                  <ClayIconOrb icon={UserRound} tone="sky" />
+                </div>
+
+                <div className="mt-5 grid gap-3 md:grid-cols-2">
+                  <PreferenceRow
+                    label="Preferred Tech"
+                    value={preferredTechnician?.name}
+                  />
+                  <PreferenceRow
+                    label="Favorite Shape"
+                    value={selectedCustomer.favoriteShape}
+                  />
+                  <PreferenceRow
+                    label="Favorite Color"
+                    value={selectedCustomer.favoriteColor}
+                  />
+                  <PreferenceRow
+                    label="Last Service"
+                    value={getService(selectedCustomer.lastServiceId)?.name}
+                  />
+                </div>
+
+                <div className="mt-5">
+                  <ClayField label="Internal Note">
+                    <textarea
+                      value={noteDraft}
+                      onChange={(event) => setNoteDraft(event.target.value)}
+                      rows={4}
+                      placeholder="Add front desk notes, preferences, allergies, or service reminders."
+                      className="clay-input clay-focus min-h-28 resize-none text-sm font-bold"
+                    />
+                  </ClayField>
+
+                  <ClayButton
+                    type="button"
+                    variant="primary"
+                    onClick={handleSaveCustomerNotes}
+                    className="mt-4 min-h-11 px-5"
+                  >
+                    Save Notes
+                  </ClayButton>
+                </div>
+              </div>
+
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <p className="mb-4 text-sm font-black text-[var(--clay-text)]">
+                  Visit Summary
+                </p>
+
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <CheckoutSummaryItem
+                    label="Total Visits"
+                    value={selectedAppointments.length}
+                    tone="sky"
+                  />
+                  <CheckoutSummaryItem
+                    label="Service Value"
+                    value={formatMoney(totalServiceValue)}
+                    tone="emerald"
+                  />
+                  <CheckoutSummaryItem
+                    label="Recent Service"
+                    value={mostRecentService}
+                    tone="pink"
+                  />
+                  <CheckoutSummaryItem
+                    label="Preferred Tech"
+                    value={preferredTechnician?.name || "Not set"}
+                    tone="violet"
+                  />
+                </div>
+              </div>
+
+              <div className="clay-card rounded-[32px] bg-white/72 p-5">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <p className="text-sm font-black text-[var(--clay-text)]">
+                    Appointment History
+                  </p>
+                  <ClayStatusBadge tone="sky">
+                    {selectedAppointments.length} appointments
+                  </ClayStatusBadge>
+                </div>
+
+                {selectedAppointments.length === 0 ? (
+                  <div className="clay-pressed rounded-[28px] p-6 text-center text-sm font-extrabold text-[var(--clay-muted)]">
+                    No appointments for this customer yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {selectedAppointments.map((appointment) => {
+                      const service = getService(appointment.serviceId);
+                      const technician = getTechnician(appointment.technicianId);
+
+                      return (
+                        <article
+                          key={appointment.id}
+                          className="clay-pressed rounded-[28px] p-4"
+                        >
+                          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                            <div>
+                              <p className="text-sm font-extrabold text-[var(--clay-accent)]">
+                                {appointment.date || "Today"} •{" "}
+                                {appointment.startTime} - {appointment.endTime}
+                              </p>
+                              <h4 className="mt-1 text-lg font-black text-[var(--clay-text)]">
+                                {service?.name}
+                              </h4>
+                              <p className="mt-1 text-sm font-bold text-[var(--clay-muted)]">
+                                Technician: {technician?.name || "Unassigned"}
+                              </p>
+                            </div>
+
+                            <ClayStatusBadge
+                              tone={getStatusTone(appointment.status)}
+                            >
+                              {formatStatus(appointment.status)}
+                            </ClayStatusBadge>
+                          </div>
+
+                          <p className="mt-3 rounded-[22px] bg-white/55 px-4 py-3 text-sm font-bold text-[var(--clay-muted)]">
+                            Notes: {appointment.notes || "None"}
+                          </p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -2759,6 +3159,10 @@ function App() {
     "glamlab-gift-card-transactions",
     []
   );
+  const [customerProfiles, setCustomerProfiles] = useLocalStorage(
+    "glamlab-customer-profiles",
+    {}
+  );
   const [currentRole, setCurrentRole] = useLocalStorage(
     "glamlab-current-role",
     "owner"
@@ -2882,7 +3286,7 @@ function App() {
   
   function handleResetDemoData() {
     const confirmed = window.confirm(
-      "Reset all demo data? This will clear new appointments, walk-ins, ticket items, checkout records, and gift cards."
+      "Reset all demo data? This will clear new appointments, walk-ins, ticket items, checkout records, gift cards, and customer notes."
     );
 
     if (!confirmed) {
@@ -2896,6 +3300,7 @@ function App() {
     setCheckoutRecords([]);
     setGiftCards([]);
     setGiftCardTransactions([]);
+    setCustomerProfiles({});
     setPhoneInput("");
     setMatchedAppointments([]);
     setSearchMessage("");
@@ -3551,6 +3956,15 @@ function App() {
             </section>
           </>
         )}
+
+        {(currentRole === "owner" || currentRole === "front_desk") &&
+          effectiveActiveTab === "customers" && (
+            <CustomersPanel
+              appointmentList={appointmentList}
+              customerProfiles={customerProfiles}
+              setCustomerProfiles={setCustomerProfiles}
+            />
+          )}
 
         {currentRole !== "kiosk" && effectiveActiveTab === "service-ticket" && (
           <>
